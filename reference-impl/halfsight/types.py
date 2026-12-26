@@ -33,6 +33,7 @@ class Packet:
     dns_qtype: Optional[str] = None
     sni: Optional[str] = None
     http_partial: bool = False   # saw partial/incomplete HTTP request line/headers
+    digest: Optional[str] = None  # sha256 of the captured IP packet (set by the pcap reader)
 
 
 # TCP flag bits
@@ -41,6 +42,10 @@ FLAG_SYN = 0x02
 FLAG_RST = 0x04
 FLAG_PSH = 0x08
 FLAG_ACK = 0x10
+
+
+MAX_FLOW_DIGESTS = 64   # raw-packet hashes kept per flow (evidence, not storage)
+MAX_SEQ_TRACK = 128     # recent TCP segments remembered per flow for retransmit detection
 
 
 @dataclass
@@ -79,6 +84,15 @@ class UniFlow:
     tsval_samples: List[tuple] = field(default_factory=list)   # (ts, tsval)
     tsecr_samples: List[tuple] = field(default_factory=list)   # (ts, tsecr)
     retransmits: int = 0
+    retransmit_gaps: List[float] = field(default_factory=list)  # original -> repeat, seconds
+    # SYN -> first ACK, as sent by the SAME side: a full round trip measured from
+    # one direction only (the unseen SYN-ACK must have arrived in between).
+    handshake_rtt: Optional[float] = None
+    _syn_ts: Optional[float] = field(default=None, repr=False)
+    _seq_seen: dict = field(default_factory=dict, repr=False)   # seq -> first-sent ts
+
+    # sha256 of the first raw packets of this flow, for the evidence ledger
+    pkt_digests: List[str] = field(default_factory=list, repr=False)
 
     # cumulative-ACK progression — GHOSTFLOW reconstructs the UNSEEN peer's byte
     # volume from these: each ACK is a receipt for bytes the peer sent back.
@@ -97,7 +111,8 @@ class UniFlow:
 
     @property
     def key(self) -> str:
-        return f"{self.src_ip}:{self.src_port}->{self.dst_ip}:{self.dst_port}/{self.proto}"
+        src, dst = (f"[{ip}]" if ":" in ip else ip for ip in (self.src_ip, self.dst_ip))
+        return f"{src}:{self.src_port}->{dst}:{self.dst_port}/{self.proto}"
 
     @property
     def duration(self) -> float:
@@ -113,10 +128,12 @@ class UniFlow:
         return self.bytes / self.packets if self.packets else 0.0
 
     def update(self, p: Packet) -> None:
-        if self.packets == 0:
-            self.start_ts = p.ts
-        self.last_ts = p.ts
+        # min/max, not first/last: taps with several queues deliver slightly out of order
+        self.start_ts = p.ts if self.packets == 0 else min(self.start_ts, p.ts)
+        self.last_ts = p.ts if self.packets == 0 else max(self.last_ts, p.ts)
         self.packets += 1
+        if p.digest and len(self.pkt_digests) < MAX_FLOW_DIGESTS:
+            self.pkt_digests.append(p.digest)
         self.bytes += p.length
         self.arrival_ts.append(p.ts)
         self.payload_sizes.append(p.length)
@@ -153,6 +170,7 @@ class UniFlow:
                             self.ack_wraps += 1
                         self.ack_last = a
                 self.ack_samples += 1
+            self._track_round_trip(p)
 
         if p.http_partial:
             self.http_partial_count += 1
@@ -161,6 +179,28 @@ class UniFlow:
             self.dns_qtypes.append(p.dns_qtype or "A")
         if p.sni:
             self.sni_names.append(p.sni)
+
+    def _track_round_trip(self, p: Packet) -> None:
+        """Collect the two RTT tells that are visible from a single direction."""
+        syn, ack = p.tcp_flags & FLAG_SYN, p.tcp_flags & FLAG_ACK
+        if syn and not ack:
+            # Karn's rule: after a repeated SYN we can't tell which one was answered
+            self._syn_ts = p.ts if self.syn == 1 else None
+        elif ack and not syn and self._syn_ts is not None:
+            self.handshake_rtt = max(0.0, p.ts - self._syn_ts)
+            self._syn_ts = None
+        # A data segment whose sequence number was already sent is a retransmission.
+        # seq 0/None means "not recorded" (flow exporters, synthetic packets).
+        if p.tcp_seq and p.length > 0:
+            sent = self._seq_seen.get(p.tcp_seq)
+            if sent is None:
+                if len(self._seq_seen) >= MAX_SEQ_TRACK:
+                    self._seq_seen.pop(next(iter(self._seq_seen)))
+                self._seq_seen[p.tcp_seq] = p.ts
+            else:
+                self.retransmits += 1
+                if p.ts > sent and len(self.retransmit_gaps) < MAX_SEQ_TRACK:
+                    self.retransmit_gaps.append(p.ts - sent)
 
 
 @dataclass

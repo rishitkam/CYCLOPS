@@ -15,9 +15,10 @@ Three signals are recovered without ever touching the return path:
      that clock and its consistency (R^2). Spoofed flood sources show absent or
      incoherent TSval progression across "different" source IPs.
 
-  2. Passive RTT / RTO proxy from retransmission spacing.
-     We never see the ACK, but a segment that repeats after a gap reveals the
-     sender's retransmission timeout, which tracks smoothed RTT.
+  2. Passive RTT from the client's own SYN -> ACK gap, or an RTO proxy.
+     We never see the SYN-ACK, but the client can't ACK before it arrives, so the
+     gap is one full round trip. Failing that, a segment that repeats after a gap
+     reveals the sender's retransmission timeout, which tracks smoothed RTT.
 
   3. Return-half posterior — expected bytes/packets of the direction we cannot
      see, with an uncertainty band, conditioned on the inferred role and a
@@ -145,17 +146,17 @@ class HalfFlowReconstructor:
         return hz, max(0.0, r2)
 
     def passive_rtt(self, flow: UniFlow) -> Optional[float]:
-        """RTO-proxy: median spacing between repeated sequence numbers."""
-        # We approximate retransmit spacing using the recorded count + timing.
-        if flow.retransmits <= 0 or len(flow.arrival_ts) < 3:
-            return None
-        gaps = [b - a for a, b in zip(flow.arrival_ts, flow.arrival_ts[1:]) if b > a]
-        if not gaps:
-            return None
-        # RTO is bounded below by ~200ms in most stacks; use a robust low quantile.
-        gaps.sort()
-        q = gaps[max(0, int(0.1 * len(gaps)))]
-        return round(min(q, 3.0) * 1000.0, 2)
+        """RTT in ms, from one direction only. None when nothing measurable was seen.
+
+        Best source: the gap between a client's SYN and its own first ACK, which
+        spans exactly one round trip. Otherwise the median original->repeat gap
+        of retransmitted segments, an RTO proxy that bounds the RTT from above.
+        """
+        if flow.handshake_rtt is not None:
+            return round(flow.handshake_rtt * 1000.0, 2)
+        if flow.retransmit_gaps:
+            return round(statistics.median(flow.retransmit_gaps) * 1000.0, 2)
+        return None
 
     def half_open_ratio(self, flow: UniFlow) -> float:
         """Fraction of SYNs that never turned into a real, teardown-completed flow."""
