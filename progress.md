@@ -76,7 +76,7 @@ Status snapshot. Update the checkboxes and "Last updated" whenever state changes
 - [x] ~~Streaming ingest (chunked windows)~~ — **done** (`ingest.run_streaming` / `--stream`, bounded memory + global beacon pass).
 - [x] ~~Harden GHOSTFLOW for seq/TSval wrap, PAWS, delayed-ACK/Nagle~~ — **done** (serial arithmetic + TSval unwrap + PAWS filter).
 - [x] ~~Expand eval: PR curves + DoH/QUIC degradation~~ — **done** (DGA PR curve + avg-precision; measured degradation matrix).
-- [x] ~~Unit tests (`pytest`) + CI~~ — **done** (30 tests in `reference-impl/tests/`, GitHub Actions + `eval/ci_gate.py` regression gate).
+- [x] ~~Unit tests (`pytest`) + CI~~ — **done** (161 tests in `reference-impl/tests/`, GitHub Actions + `eval/ci_gate.py` regression gate).
 - [ ] (optional) Slide deck / 3-min pitch script for the on-stage demo.
 - [ ] (optional) Thin FastAPI backend wrapping the engine (for a live SOC UI).
 
@@ -84,6 +84,10 @@ Status snapshot. Update the checkboxes and "Last updated" whenever state changes
 - Traffic is synthetic/lab-generated; not a NIST-grade benchmark.
 - Baseline comparison (Zeek/Suricata/RITA) is architectural, not head-to-head measured.
 - Encrypted-transport (QUIC/HTTP-3) and DoH/DoT erode specific detectors — handled by graceful degradation, not solved.
+- Port-scan and exfiltration detection is tested on synthetic traffic only, with hand-picked thresholds. An internal
+  vulnerability scanner or a cloud backup will alert (exfil confidence is capped at 0.84 for that reason).
+- SPECTER loses beacons with more than ~20% jitter when it has seen only ~15 check-ins.
+- `real/udp-flood.pcap` is reported as a port scan: on the wire it is one small datagram to each of 1982 sequential ports.
 - Console is a scripted live *simulation* (maths computed in-page); the engine is the real detector.
 
 ## How to demo (90s)

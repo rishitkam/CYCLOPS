@@ -54,7 +54,7 @@ It synthesises benign + all four attack classes over **one-directional** traffic
 
 ### Run it on a real `.pcap` capture
 
-Not a simulation — the pipeline parses genuine Ethernet/IP/TCP/UDP/DNS bytes (pure Python; optional `scapy`/`dpkt` for pcapng):
+Not a simulation — the pipeline parses genuine Ethernet/IP/TCP/UDP/DNS bytes (pure Python; reads `.pcap` and Wireshark's default `.pcapng`, IPv4 and IPv6):
 
 ```bash
 python3 -m eval.make_pcaps                        # write labeled real .pcap files to pcaps/

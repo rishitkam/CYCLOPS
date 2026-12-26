@@ -30,12 +30,14 @@ halfsight/
 │   │                        #   periodogram over event times; FAP as confidence
 │   ├── dga.py               # DGAClassifier (BABEL) — training-free FANCI-style char model
 │   ├── dns_tunnel.py        # DNSTunnelDetector (BABEL) — per-domain entropy/length/uniqueness
+│   ├── recon.py             # ReconExfilDetector: port scans + GHOSTFLOW-measured exfiltration
 │   └── floods.py            # FloodSlowlorisDetector (FLOODLIGHT + HOURGLASS)
 │                            #   SYN/UDP flood, reflection/amplification, Slowloris
 ├── evidence/
 │   └── ledger.py            # WIRESEAL — Merkle tree + hash-chained, signed evidence ledger
 ├── caliber.py               # CALIBER — split-conformal calibrator (coverage guarantee)
-├── pcap.py                  # REAL pcap read/write (Ethernet/IP/TCP/UDP/DNS/partial-HTTP)
+├── domains.py               # registrable domain (eTLD+1), so gov.in / co.uk are not one domain
+├── pcap.py                  # REAL pcap + pcapng reader (IPv4/IPv6, fragments, TCP/UDP/DNS), pcap writer
 ├── ingest.py                # CLI: run the pipeline on a real .pcap  (python3 -m halfsight.ingest)
 ├── dga_families.py          # published DGA algorithms + real benign top-domains list
 ├── dga_model.py             # trained char-n-gram MLP (BABEL's DGA brain) — numpy only
@@ -55,7 +57,7 @@ datasets/                    # (gitignored) real data — ./datasets/fetch_datas
 
 ★ = the flagship. `halfflow.py` treats the unseen return direction as a latent variable and
 recovers three signals without ever touching the return path: a TCP-timestamp clock (host
-liveness / spoofing tell), an RTO-proxy passive RTT, and a return-traffic posterior.
+liveness / spoofing tell), a passive RTT (the client's own SYN→ACK gap, else an RTO proxy), and a return-traffic posterior.
 
 ## How each detector works one-directionally
 
@@ -91,7 +93,7 @@ Headline (30 trials/class): macro **F1 0.967**, overt recall **100%** / stealth 
 
 ```bash
 pip install pytest
-python3 -m pytest -q        # 30 tests, ~0.5s
+python3 -m pytest -q        # 161 tests, ~15s
 ```
 
 `tests/` covers flow assembly + GHOSTFLOW (incl. 32-bit ACK/TSval **wrap** and PAWS), SPECTER (incl. the **Poisson false-positive guard**), the DGA model + heuristic fallback, DNS tunnel, every flood/reflection type, CALIBER coverage, the WIRESEAL ledger + tamper detection + inclusion proofs, pcap read/write **round-trip**, and the end-to-end pipeline (one-shot + streaming). `.github/workflows/ci.yml` runs the tests plus a synthetic eval and a **regression gate** (`eval/ci_gate.py`) that fails the build if macro F1, the false-alarm rate, or the DGA AUC drop — so any engine change that would regress the top-tier numbers is caught automatically.

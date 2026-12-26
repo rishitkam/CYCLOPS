@@ -236,3 +236,20 @@ Keep this updated whenever an approach, name, threshold, or claim changes.
   rate > 0.05, or DGA AUC < 0.93 — so a teammate's engine change that regresses the
   top-tier numbers is caught automatically. Floors sit below measured (0.967 / 0 /
   0.970) with margin for normal variance.
+
+## Engine 0.4.0: closing gaps between the claims and the code
+- **D42 — Evidence hashes come from real packets.** Bundles used to seal hashes of made-up strings
+  (`flowkey:0`, `flowkey:1`...). They now seal the sha256 of each captured IP packet, so anyone with the pcap can
+  recompute them; without raw bytes the record says `observed-fields`. A Merkle proof can no longer supply its own root.
+- **D43 — Rates use the busiest 10 s window.** Averaging over the whole capture hid a short flood inside an hour of
+  normal traffic.
+- **D44 — SPECTER scans finely around candidate peaks.** Long captures undersampled the period grid and reported
+  harmonics (30 s for a 60 s beacon). The stricter false-alarm correction applies only to peaks the fine scan found:
+  applied everywhere, it lost the real 120 s Cobalt Strike channel while validation still said 8/8.
+- **D45 — Validation needs every expected threat**, and that Cobalt Strike channel by address, not any one match.
+- **D46 — One definition of "registrable domain"** (`domains.py`). `gov.in`, `co.in` and `co.uk` were each treated as a
+  single domain, which hid DGA names under them, and `www.<dga>.com` was scored on `www`.
+- **D47 — Port scan and exfiltration detectors** (`detectors/recon.py`) cover the last two threats in the brief. Exfil
+  only alerts when ACKs let GHOSTFLOW measure the return volume.
+- **D48 — PULSE RTT is real.** Nothing ever counted retransmits, so it always returned None. It now uses the client's
+  own SYN→ACK gap.

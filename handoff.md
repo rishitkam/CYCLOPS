@@ -37,7 +37,7 @@ SIH/
     ├── conftest.py            # puts reference-impl/ on sys.path for pytest
     ├── demo.py                # `python3 demo.py` — detects all 4 threats + tamper demo
     ├── README.md
-    ├── tests/                 # pytest suite (30 tests): types/halfflow/detectors/ledger/pcap/pipeline
+    ├── tests/                 # pytest suite (161 tests): types/halfflow/detectors/domains/ledger/pcap/pipeline
     ├── halfsight/
     │   ├── __init__.py        # exports Packet, UniFlow, Alert, Pipeline, FlowTable
     │   ├── types.py           # Packet, UniFlow (a half-flow), Alert, shannon_entropy
@@ -53,6 +53,7 @@ SIH/
     │   │   ├── beaconing.py   # SPECTER (spectral, look-elsewhere-corrected)
     │   │   ├── dga.py         # BABEL/DGA (FANCI-style, real-data-calibrated, length-gated)
     │   │   ├── dns_tunnel.py  # BABEL/tunnel
+    │   │   ├── recon.py       # port scan + data exfiltration (exfil uses GHOSTFLOW)
     │   │   └── floods.py      # FLOODLIGHT (flood/reflection) + HOURGLASS (slowloris)
     │   └── evidence/
     │       └── ledger.py      # WIRESEAL (Merkle + hash-chained signed ledger)
@@ -76,7 +77,7 @@ SIH/
 cd reference-impl
 pip install -r requirements.txt        # numpy only
 python3 demo.py                        # end-to-end detection + tamper demo
-pip install pytest && python3 -m pytest -q   # 30 unit tests (~0.5s)
+pip install pytest && python3 -m pytest -q   # 161 unit tests (~15s)
 python3 -m eval.run_eval 30            # measured evaluation (8 evals) → eval/results/metrics.json
 python3 -m eval.ci_gate               # regression gate (fails if F1/FPR/AUC drop)
 python3 -m eval.make_pcaps             # write labeled real .pcap files to pcaps/
@@ -89,7 +90,7 @@ python3 -m eval.validate_real          # (optional) run CYCLOPS on them → 8/8 
 ```
 Everything is deterministic/seeded. `demo`/`run_eval`/`ingest` need no network — the
 trained DGA model (`dga_model.npz`) is committed. Only `fetch_datasets.sh` +
-`train_dga` need the internet. `ingest` accepts classic `.pcap` (pcapng needs dpkt/scapy).
+`train_dga` need the internet. `ingest` accepts `.pcap` and `.pcapng`, no extra packages needed.
 
 ## 4. Published artifacts (private; user shares from the page)
 
