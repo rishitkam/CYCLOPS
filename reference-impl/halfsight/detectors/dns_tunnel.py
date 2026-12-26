@@ -18,9 +18,24 @@ from dataclasses import dataclass
 from typing import List
 import math
 
+from ..domains import subdomain as registrable_subdomain
 from ..types import shannon_entropy
 
-_EXOTIC_QTYPES = {"TXT", "NULL", "CNAME", "MX", "AAAA?"}  # data-carrying friendly
+_EXOTIC_QTYPES = {"TXT", "NULL", "CNAME", "MX"}  # data-carrying friendly
+
+# The pcap parser hands over types it has no name for as decimal strings. Only
+# the data-carrying ones and the private-use range (iodine's PRIVATE is 65399)
+# are exotic: HTTPS (65), PTR (12) or SRV (33) are ordinary client traffic.
+_EXOTIC_QTYPE_NUMS = {5, 10, 15, 16}
+
+
+def _is_exotic(qtype: str) -> bool:
+    t = str(qtype).strip().upper()
+    if t.startswith("TYPE"):              # RFC 3597 spelling, e.g. TYPE65399
+        t = t[4:]
+    if t.isascii() and t.isdigit():
+        return int(t) in _EXOTIC_QTYPE_NUMS or 65280 <= int(t) <= 65534
+    return t in _EXOTIC_QTYPES
 
 
 @dataclass
@@ -40,10 +55,14 @@ class DNSTunnelDetector:
 
     @staticmethod
     def _subdomain(qname: str, domain: str) -> str:
-        q = qname.strip(".").lower()
-        if q.endswith(domain):
-            return q[: -len(domain)].strip(".")
-        return ".".join(q.split(".")[:-2])
+        q = qname.strip().strip(".").lower()
+        d = domain.strip().strip(".").lower()
+        if q == d:
+            return ""
+        # Match on a label boundary: notevil.com is not a subdomain of evil.com.
+        if d and q.endswith("." + d):
+            return q[: -len(d) - 1]
+        return registrable_subdomain(q)
 
     def analyze(self, domain: str, qnames: List[str], qtypes: List[str],
                 window_s: float) -> DNSTunnelResult:
@@ -59,7 +78,7 @@ class DNSTunnelDetector:
         unique_ratio = len(set(subs)) / len(subs) if subs else 0.0
         mean_len = sum(lengths) / len(lengths)
         mean_ent = sum(entropies) / len(entropies)
-        exotic = sum(1 for t in qtypes if t.upper() in _EXOTIC_QTYPES) / max(1, len(qtypes))
+        exotic = sum(1 for t in qtypes if _is_exotic(t)) / max(1, len(qtypes))
         rate = n / window_s if window_s > 0 else 0.0
         uplink_bytes = int(sum(lengths) * 0.6)  # base32/64 labels carry ~0.6 B/char
 

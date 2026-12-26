@@ -16,6 +16,7 @@ from typing import List, Tuple, Optional
 
 import numpy as np
 
+from .domains import registrable_label as _registrable_label
 from .types import shannon_entropy
 
 VOWELS = set("aeiou")
@@ -26,11 +27,8 @@ _MODEL_PATH = os.path.join(os.path.dirname(__file__), "dga_model.npz")
 
 
 def registrable_label(domain: str) -> str:
-    """The DGA-bearing label — leftmost label (where the generated string lives)."""
-    d = domain.strip().strip(".").lower()
-    if not d:
-        return ""
-    return d.split(".")[0]
+    """The DGA-bearing label — left of the public suffix, so 'www.' can't hide it."""
+    return _registrable_label(domain)
 
 
 def _fnv1a(s: str) -> int:

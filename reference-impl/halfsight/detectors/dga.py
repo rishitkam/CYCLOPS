@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Optional
 import math
 
+from ..domains import registrable_label
 from ..types import shannon_entropy
 
 # The ~150 most frequent English bigrams. Presence fraction is a cheap, strong
@@ -93,13 +94,7 @@ class DGAClassifier:
 
     @staticmethod
     def _registrable_label(qname: str) -> str:
-        # Take the label just left of the public-ish suffix; good enough for a
-        # reference impl (a real deployment uses the PSL).
-        q = qname.strip(".").lower()
-        parts = q.split(".")
-        if len(parts) >= 2:
-            return parts[-2]
-        return parts[0] if parts else q
+        return registrable_label(qname)
 
     def features(self, qname: str) -> dict:
         label = self._registrable_label(qname)
