@@ -18,7 +18,7 @@ ENGINE_ROOT = Path(__file__).resolve().parents[2] / "reference-impl"
 sys.path.insert(0, str(ENGINE_ROOT))
 
 from halfsight.pcap import read_pcap  # noqa: E402
-from halfsight.pipeline import FlowTable, Pipeline  # noqa: E402
+from halfsight.pipeline import MODEL_ID, MODEL_VERSION, FlowTable, Pipeline  # noqa: E402
 from .storage import Storage
 from .correlation import correlate
 
@@ -234,7 +234,7 @@ class CyclopsService:
     def status(self) -> dict[str, Any]:
         state = self.snapshot()
         return {"service": "cyclops-api", "status": "online",
-                "engine": "halfsight-ensemble", "engine_version": "0.3.1",
+                "engine": MODEL_ID, "engine_version": MODEL_VERSION,
                 "sensor_id": state["ledger"]["sensor_id"],
                 "updated_at": state["updated_at"], "stats": state["stats"],
                 "performance": state["performance"], "jobs": self.job_counts(),

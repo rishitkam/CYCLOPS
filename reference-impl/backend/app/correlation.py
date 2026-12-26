@@ -9,7 +9,11 @@ from .scoring import score_incident
 
 def _host(alert: dict[str, Any]) -> str:
     source = str(alert.get("source", "unknown"))
-    return source.split(":", 1)[0] if source not in {"", "*"} else "unknown"
+    if source in {"", "*"}:
+        return "unknown"
+    if source.startswith("["):                  # [2001:db8::1]:443
+        return source[1:].split("]", 1)[0]
+    return source if source.count(":") > 1 else source.split(":", 1)[0]
 
 
 def _timestamp(value: Any) -> str:
