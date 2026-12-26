@@ -24,8 +24,9 @@
         "flow_key": "*->10.10.10.10",
         "title": "Syn Flood against 10.10.10.10",
         "evidence": {
-          "syn_rate_hz": 1597.8,
-          "unique_sources": 37623,
+          "syn_rate_hz": 3703.9,
+          "unique_sources": 36852,
+          "peak_window_s": 10.0,
           "src_ip_entropy": 1.0,
           "half_open_ratio": 1.0,
           "mean_liveness": 0.25,
@@ -52,14 +53,15 @@
         "detector": "floods",
         "threat": "reflection_amplification",
         "severity": "critical",
-        "confidence": 0.8981,
+        "confidence": 0.8982,
         "flow_key": "*->10.10.10.10",
         "title": "Reflection Amplification against 10.10.10.10",
         "evidence": {
           "amplifier": "TCP SYN-ACK",
           "synack_rate_hz": 13302.0,
-          "reflector_sources": 6934,
+          "reflector_sources": 6035,
           "src_ip_entropy": 0.996,
+          "peak_window_s": 0.5,
           "note": "reflected SYN-ACK backscatter from spoofed SYNs"
         },
         "contributions": {}
@@ -90,6 +92,7 @@
           "amplifier": "IPsec-NAT-T",
           "byte_rate_bps": 1625472,
           "reflector_sources": 2767,
+          "peak_window_s": 0.5,
           "mean_response_size": 204.0
         },
         "contributions": {}
@@ -118,9 +121,10 @@
         "title": "Reflection Amplification against 10.10.10.10",
         "evidence": {
           "amplifier": "DNS",
-          "byte_rate_bps": 9994174,
+          "byte_rate_bps": 10033828,
           "reflector_sources": 71,
-          "mean_response_size": 243.6
+          "peak_window_s": 0.574,
+          "mean_response_size": 487.2
         },
         "contributions": {}
       }

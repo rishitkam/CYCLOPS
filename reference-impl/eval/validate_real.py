@@ -42,6 +42,9 @@ CASES = [
      "malware-traffic-analysis.net", "real Cobalt Strike C2 beacon + DGA"),
 ]
 
+# (threat, host) pairs that must be named in an alert for the capture to count
+MUST_NAME = {"cobaltstrike-hancitor.pcap": [("c2_beaconing", "95.47.161.162")]}
+
 
 def main():
     print("=" * 82)
@@ -57,7 +60,10 @@ def main():
         n_present += 1
         r = run(path, window_s=max(60.0, 0))
         detected = {a.threat for a in r["alerts"]}
-        hit = bool(expected & detected)
+        # every expected threat must show up, and the known C2 channel by name: "any
+        # one of them" once hid a lost beacon behind the DGA hits next to it
+        hit = expected <= detected and all(
+            any(a.threat == t and h in a.flow_key for a in r["alerts"]) for t, h in MUST_NAME.get(fname, ()))
         n_pass += hit
         top = max(r["alerts"], key=lambda a: a.confidence, default=None)
         mark = "✓" if hit else "✗"

@@ -2,8 +2,8 @@
   "meta": {
     "trials_per_class": 30,
     "benign_trials": 30,
-    "generated": "2026-09-06T00:35:33",
-    "duration_s": 3.4
+    "generated": "2026-12-26T11:52:38",
+    "duration_s": 5.0
   },
   "detection": {
     "per_class_recall": {
@@ -219,19 +219,19 @@
       "n_beacons": 15,
       "jitter": 0.0,
       "detection_rate": 1.0,
-      "median_period_error": 0.0001
+      "median_period_error": 0.0
     },
     "n15_jitter10pct": {
       "n_beacons": 15,
       "jitter": 0.1,
       "detection_rate": 1.0,
-      "median_period_error": 0.0026
+      "median_period_error": 0.0028
     },
     "n15_jitter20pct": {
       "n_beacons": 15,
       "jitter": 0.2,
       "detection_rate": 0.65,
-      "median_period_error": 0.0052
+      "median_period_error": 0.0055
     },
     "n15_jitter30pct": {
       "n_beacons": 15,
@@ -249,7 +249,7 @@
       "n_beacons": 40,
       "jitter": 0.0,
       "detection_rate": 1.0,
-      "median_period_error": 0.0003
+      "median_period_error": 0.0
     },
     "n40_jitter10pct": {
       "n_beacons": 40,
@@ -261,13 +261,13 @@
       "n_beacons": 40,
       "jitter": 0.2,
       "detection_rate": 1.0,
-      "median_period_error": 0.0017
+      "median_period_error": 0.0015
     },
     "n40_jitter30pct": {
       "n_beacons": 40,
       "jitter": 0.3,
       "detection_rate": 0.7,
-      "median_period_error": 0.003
+      "median_period_error": 0.0026
     },
     "n40_jitter40pct": {
       "n_beacons": 40,
