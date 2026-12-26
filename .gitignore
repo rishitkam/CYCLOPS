@@ -1,21 +1,17 @@
-# Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
-*.egg-info/
-
-# Node
-node_modules/
-dist/
-.vite/
-
-# Env / secrets
-.env
-.env.local
-
-# OS
+venv/
 .DS_Store
+# ignore all captures but keep the fetch script tracked (reproducible validate_real)
+reference-impl/pcaps/*
+!reference-impl/pcaps/real/
+reference-impl/pcaps/real/*
+!reference-impl/pcaps/real/fetch_real_captures.sh
+# large downloaded datasets — regenerate with datasets/fetch_datasets.sh
+reference-impl/datasets/*.csv
+reference-impl/datasets/*.txt
+# committed: halfsight/dga_model.npz (trained model), eval/results/metrics.json (evidence)
 
-# Captured/large data (keep only small samples committed)
-data/raw/
-*.pcap
+# backend runtime db
+reference-impl/backend/*.db
