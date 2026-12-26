@@ -221,7 +221,11 @@ class EvidenceLedger:
             if block_index < 0 or block_index >= len(self.blocks):
                 return False
             block = self.blocks[block_index]
-            return MerkleTree.verify_proof(bundle_digest, proof, merkle_root or block.merkle_root)
+            # The sealed block is the only trusted root. A record that brings its own
+            # root could "prove" anything (digest == root with an empty proof).
+            if merkle_root is not None and merkle_root != block.merkle_root:
+                return False
+            return MerkleTree.verify_proof(bundle_digest, proof, block.merkle_root)
 
         if len(args) == 3 and not kwargs:
             block_index, bundle_digest, proof = args

@@ -17,8 +17,8 @@ import json
 import sys
 
 from .pcap import read_pcap
-from .pipeline import FlowTable, Pipeline, severity_for
-from .types import Alert
+from .pipeline import BENIGN_PERIODIC_PORTS, FlowTable, Pipeline
+from .types import UniFlow
 
 
 def run(path: str, backend: str = "auto", window_s: float = 60.0):
@@ -28,9 +28,8 @@ def run(path: str, backend: str = "auto", window_s: float = 60.0):
     for p in read_pcap(path, backend=backend):
         ft.ingest(p)
         n += 1
-        if first_ts is None:
-            first_ts = p.ts
-        last_ts = p.ts
+        first_ts = p.ts if first_ts is None else min(first_ts, p.ts)
+        last_ts = p.ts if last_ts is None else max(last_ts, p.ts)
     flows = ft.snapshot()
     now = (last_ts or 0.0) + 1.0
     pipe = Pipeline(sensor_id="pcap-ingest")
@@ -58,7 +57,7 @@ def run_streaming(path: str, backend: str = "auto", window_s: float = 600.0,
     win_start = first_ts = last_ts = None
     packets = windows = 0
     alerts, seen = [], set()
-    chan_ev, chan_by = {}, {}   # (src,dst) -> [start_ts...] / [bytes...]  (bounded)
+    channels = {}   # (src,dst) -> UniFlow holding only flow-start times/sizes (bounded)
 
     def collect(a):
         k = (a.threat, a.flow_key)
@@ -73,19 +72,28 @@ def run_streaming(path: str, backend: str = "auto", window_s: float = 600.0,
                 collect(a)
             windows += 1
             for f in snap:                              # accumulate lightweight beacon series
-                if f.dst_port == 53 or len(chan_ev) >= max_channels:
+                if f.dst_port in BENIGN_PERIODIC_PORTS:
                     continue
                 key = (f.src_ip, f.dst_ip)
-                chan_ev.setdefault(key, []).append(f.start_ts)
-                chan_by.setdefault(key, []).append(f.bytes)
-                if len(chan_ev[key]) > 256:
-                    chan_ev[key] = chan_ev[key][-256:]; chan_by[key] = chan_by[key][-256:]
+                c = channels.get(key)
+                if c is None:
+                    if len(channels) >= max_channels:   # full: no NEW channels, but keep
+                        continue                        # feeding the ones we track
+                    c = channels[key] = UniFlow(f.src_ip, f.dst_ip, f.src_port, f.dst_port,
+                                                f.proto, start_ts=f.start_ts)
+                c.last_ts = max(c.last_ts, f.last_ts)
+                c.packets += f.packets; c.bytes += f.bytes
+                c.arrival_ts.append(f.start_ts); c.payload_sizes.append(f.bytes)
+                c.pkt_digests.extend(f.pkt_digests[:1])  # one raw-packet hash per check-in
+                if len(c.arrival_ts) > 256:
+                    for series in (c.arrival_ts, c.payload_sizes, c.pkt_digests):
+                        del series[:-256]
         ft = FlowTable()
 
     for p in read_pcap(path, backend=backend):
         if first_ts is None:
-            first_ts = win_start = p.ts
-        last_ts = p.ts
+            first_ts = last_ts = win_start = p.ts
+        last_ts = max(last_ts, p.ts)
         if p.ts - win_start >= window_s:
             flush(win_start + window_s); win_start = p.ts
         ft.ingest(p); packets += 1
@@ -93,15 +101,12 @@ def run_streaming(path: str, backend: str = "auto", window_s: float = 600.0,
     flush(now)
 
     # global beacon pass — catches long-period beacons split across windows
-    for (src, dst), ev in chan_ev.items():
-        if len(ev) < 8:
+    for (src, dst), c in channels.items():
+        if ("c2_beaconing", f"{src}->{dst}") in seen:       # already caught in-window
             continue
-        br = pipe.beacon.analyze(sorted(ev), chan_by[(src, dst)])
-        if br.is_beacon:
-            collect(Alert(now, "beaconing", "c2_beaconing", severity_for(br.confidence),
-                          br.confidence, f"{src}->{dst}",
-                          f"C2 beacon {src} -> {dst} every ~{br.period_s}s (jitter {br.jitter_pct}%)",
-                          evidence={**br.evidence, "period_s": br.period_s, "jitter_pct": br.jitter_pct}))
+        a = pipe.beacon_alert(src, dst, [c], c.arrival_ts, c.payload_sizes, now)
+        if a:
+            collect(a)
     pipe.seal_and_anchor(now)
     span = (last_ts - first_ts) if (first_ts is not None) else 0.0
     return {"packets": packets, "windows": windows, "window_s": window_s,
