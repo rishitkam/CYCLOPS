@@ -26,6 +26,8 @@ from typing import List, Dict
 from collections import Counter
 import math
 
+import numpy as np
+
 from ..types import UniFlow
 from ..halfflow import HalfFlowReconstructor
 
@@ -59,6 +61,33 @@ def _ip_entropy(ips: List[str]) -> float:
     return h / math.log2(u) if u > 1 else 0.0
 
 
+def _packet_series(flows: List[UniFlow]):
+    """Per-packet (timestamps, sizes, flow index); flow records without a packet
+    series collapse onto start_ts."""
+    ts, size, idx = [], [], []
+    for i, f in enumerate(flows):
+        if f.arrival_ts and len(f.arrival_ts) == len(f.payload_sizes):
+            ts.extend(f.arrival_ts); size.extend(f.payload_sizes)
+            idx.extend([i] * len(f.arrival_ts))
+        elif f.packets:
+            ts.extend([f.start_ts] * f.packets)
+            size.extend([f.bytes / f.packets] * f.packets)
+            idx.extend([i] * f.packets)
+    return np.array(ts, float), np.array(size, float), np.array(idx, int)
+
+
+def _peak_window(ts, weight, window_s: float):
+    """Boolean mask of the events inside the heaviest window_s-long window."""
+    order = np.argsort(ts, kind="stable")
+    t = ts[order]
+    cum = np.concatenate([[0.0], np.cumsum(weight[order])])
+    hi = np.searchsorted(t, t + window_s, side="right")
+    i = int(np.argmax(cum[hi] - cum[:-1]))
+    mask = np.zeros(len(ts), bool)
+    mask[order[i:hi[i]]] = True
+    return mask
+
+
 class FloodSlowlorisDetector:
     def __init__(self, window_s: float = 10.0,
                  syn_rate_thr: float = 40.0, udp_pps_thr: float = 500.0,
@@ -79,49 +108,66 @@ class FloodSlowlorisDetector:
             results.extend(self._score_dst(dst, fl))
         return [r for r in results if r.threat != "benign"]
 
+    def _peak_flag_flows(self, flows, attr: str, span: float, w: float):
+        """(rate, participating flows) for a TCP flag counter. Beyond one window we
+        use the peak window, so hours of normal traffic cannot dilute a burst."""
+        hit = [f for f in flows if f.proto == "TCP" and getattr(f, attr) > 0]
+        n = np.array([getattr(f, attr) for f in hit], float)
+        if not hit or span <= self.window_s:
+            return float(n.sum()) / w, hit
+        # SYNs open the flow, so start_ts stands in for each SYN's own timestamp
+        m = _peak_window(np.array([f.start_ts for f in hit], float), n, self.window_s)
+        return float(n[m].sum()) / self.window_s, [f for f, k in zip(hit, m) if k]
+
     def _score_dst(self, dst: str, flows: List[UniFlow]) -> List[FloodResult]:
         out = []
-        # Rate over the ACTUAL observed span for THIS destination, not a fixed
-        # window — so real captures (often sub-second bursts) and long ones both
-        # yield correct pps/rate. Floor avoids divide-by-tiny.
+        # Captures shorter than window_s are rated over their ACTUAL span (real ones
+        # are often sub-second bursts; the floor avoids divide-by-tiny). Longer ones
+        # are rated over their busiest window_s, see _peak_window.
         starts = [f.start_ts for f in flows]; lasts = [f.last_ts for f in flows]
         span = (max(lasts) - min(starts)) if starts else 0.0
         w = max(0.5, span)
+        long_span = span > self.window_s
+        peak_s = round(self.window_s if long_span else w, 3)
         srcs = [f.src_ip for f in flows]
-        src_entropy = _ip_entropy(srcs)
-        n_src = len(set(srcs))
 
         # ---- SYN flood -----------------------------------------------------
-        syn_flows = [f for f in flows if f.proto == "TCP" and (f.syn + f.synack) > 0]
-        total_syn = sum(f.syn for f in syn_flows)
-        if total_syn > 0:
-            syn_rate = total_syn / w
+        syn_rate, syn_flows = self._peak_flag_flows(flows, "syn", span, w)
+        if syn_flows and syn_rate >= self.syn_rate_thr:
+            syn_srcs = [f.src_ip for f in syn_flows]
+            syn_entropy = _ip_entropy(syn_srcs)
             liveness = [self.hf.estimate(f).liveness_score for f in syn_flows]
             mean_live = sum(liveness) / len(liveness) if liveness else 0.5
             half_open = sum(self.hf.half_open_ratio(f) for f in syn_flows) / len(syn_flows)
             drive = (min(1.0, syn_rate / self.syn_rate_thr) * 0.4
-                     + half_open * 0.25 + src_entropy * 0.2 + (1.0 - mean_live) * 0.15)
-            if syn_rate >= self.syn_rate_thr and half_open > 0.6:
+                     + half_open * 0.25 + syn_entropy * 0.2 + (1.0 - mean_live) * 0.15)
+            if half_open > 0.6:
                 out.append(FloodResult(dst, "syn_flood", round(min(1.0, drive), 4),
                     round(min(1.0, drive) * (0.7 + 0.3 * (1 - mean_live)), 4),
-                    {"syn_rate_hz": round(syn_rate, 1), "unique_sources": n_src,
-                     "src_ip_entropy": round(src_entropy, 3), "half_open_ratio": round(half_open, 3),
+                    {"syn_rate_hz": round(syn_rate, 1), "unique_sources": len(set(syn_srcs)),
+                     "peak_window_s": peak_s,
+                     "src_ip_entropy": round(syn_entropy, 3), "half_open_ratio": round(half_open, 3),
                      "mean_liveness": round(mean_live, 3),
                      "note": "low liveness + high src entropy => spoofed sources"}))
 
         # ---- TCP SYN-ACK reflection (reflectors answer a spoofed victim's SYNs) --
-        total_synack = sum(f.synack for f in flows if f.proto == "TCP")
-        total_syn_all = sum(f.syn for f in flows if f.proto == "TCP")
-        if total_synack > 0:
-            synack_rate = total_synack / w
+        synack_rate, sa_flows = self._peak_flag_flows(flows, "synack", span, w)
+        if sa_flows:
+            total_synack = sum(f.synack for f in sa_flows)
+            lo = min(f.start_ts for f in sa_flows); hi = max(f.start_ts for f in sa_flows)
+            total_syn_all = sum(f.syn for f in flows if f.proto == "TCP"
+                                and (not long_span or lo <= f.start_ts <= hi))
+            sa_srcs = [f.src_ip for f in sa_flows]
+            sa_entropy, n_sa = _ip_entropy(sa_srcs), len(set(sa_srcs))
             # a victim's ingress full of SYN-ACKs from many sources it never SYNed
             # to is reflected backscatter — the TCP analogue of UDP amplification.
-            if synack_rate >= self.syn_rate_thr and n_src >= 20 and total_synack > total_syn_all:
-                drive = min(1.0, synack_rate / (self.syn_rate_thr * 4)) * 0.5 + src_entropy * 0.5
+            if synack_rate >= self.syn_rate_thr and n_sa >= 20 and total_synack > total_syn_all:
+                drive = min(1.0, synack_rate / (self.syn_rate_thr * 4)) * 0.5 + sa_entropy * 0.5
                 out.append(FloodResult(dst, "reflection_amplification",
                     round(min(1.0, max(0.6, drive)), 4), round(min(1.0, max(0.55, drive * 0.9)), 4),
                     {"amplifier": "TCP SYN-ACK", "synack_rate_hz": round(synack_rate, 1),
-                     "reflector_sources": n_src, "src_ip_entropy": round(src_entropy, 3),
+                     "reflector_sources": n_sa, "src_ip_entropy": round(sa_entropy, 3),
+                     "peak_window_s": peak_s,
                      "note": "reflected SYN-ACK backscatter from spoofed SYNs"}))
 
         # ---- UDP flood / reflection ---------------------------------------
@@ -136,13 +182,40 @@ class FloodSlowlorisDetector:
             amp_flows = [f for f in udp_flows if f.src_port in _AMPLIFIER_PORTS]
             amp_pkts = sum(f.packets for f in amp_flows)
             amp_bytes = sum(f.bytes for f in amp_flows)
-            amp_avg = amp_bytes / max(1, amp_pkts)
+            amp_share = amp_pkts / max(1, pkts)
             n_reflectors = len(set(f.src_ip for f in amp_flows))
+            flood_srcs, flood_s = srcs, round(w, 3)
+            if long_span:
+                ts, size, idx = _packet_series(udp_flows)
+                is_amp = np.array([f.src_port in _AMPLIFIER_PORTS for f in udp_flows])[idx]
+                if is_amp.any():
+                    # centre on the amplifier traffic so a big download elsewhere in
+                    # the capture cannot steal the window
+                    m = _peak_window(ts, size * is_amp, self.window_s)
+                    byte_rate = float(size[m].sum()) / self.window_s
+                    amp_share = float(is_amp[m].mean())
+                    amp_pkts = int((m & is_amp).sum())
+                    amp_bytes = float(size[m & is_amp].sum())
+                    amp_flows = [udp_flows[i] for i in np.unique(idx[m & is_amp])]
+                    n_reflectors = len(set(f.src_ip for f in amp_flows))
+                m = _peak_window(ts, np.ones(len(ts)), self.window_s)
+                per_src = Counter()
+                for i, c in zip(*np.unique(idx[m], return_counts=True)):
+                    per_src[udp_flows[i].src_ip] += int(c)
+                n_pk = int(m.sum())
+                # One QUIC/video download can burst past the threshold, so the peak
+                # rule needs many sources and no single one carrying the traffic.
+                if (pps < self.udp_pps_thr and len(per_src) >= 10
+                        and max(per_src.values()) <= 0.5 * n_pk):
+                    pps = n_pk / self.window_s
+                    flood_srcs = [udp_flows[i].src_ip for i in np.unique(idx[m])]
+                    flood_s = self.window_s
+            amp_avg = amp_bytes / max(1, amp_pkts)
             # true reflection = a MAJORITY of packets from amplifier ports, large
             # average response, HIGH rate, and MANY distinct reflectors. Without the
             # rate + reflector-count guards a normal client<->resolver DNS chat (or a
             # low-rate DNS tunnel) would false-fire as amplification.
-            if (amp_pkts / max(1, pkts) > 0.5 and amp_avg > 180
+            if (amp_share > 0.5 and amp_avg > 180
                     and byte_rate >= 100_000 and n_reflectors >= 10):
                 svc_port = Counter(f.src_port for f in amp_flows).most_common(1)[0][0]
                 svc = _AMPLIFIER_PORTS.get(svc_port, "UDP")
@@ -150,13 +223,15 @@ class FloodSlowlorisDetector:
                 out.append(FloodResult(dst, "reflection_amplification",
                     round(max(0.6, drive), 4), round(max(0.55, drive * 0.9), 4),
                     {"amplifier": svc, "byte_rate_bps": int(byte_rate),
-                     "reflector_sources": len(set(f.src_ip for f in amp_flows)),
+                     "reflector_sources": n_reflectors, "peak_window_s": peak_s,
                      "mean_response_size": round(amp_avg, 1)}))
             elif pps >= self.udp_pps_thr:
+                src_entropy = _ip_entropy(flood_srcs)
                 drive = min(1.0, pps / self.udp_pps_thr / 2) * 0.6 + src_entropy * 0.4
                 out.append(FloodResult(dst, "udp_flood", round(min(1.0, drive), 4),
                     round(min(1.0, drive) * 0.85, 4),
-                    {"pps": round(pps, 1), "unique_sources": n_src,
+                    {"pps": round(pps, 1), "unique_sources": len(set(flood_srcs)),
+                     "peak_window_s": flood_s,
                      "src_ip_entropy": round(src_entropy, 3)}))
 
         # ---- Slowloris -----------------------------------------------------

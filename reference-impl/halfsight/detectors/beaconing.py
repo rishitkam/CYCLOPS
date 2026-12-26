@@ -32,6 +32,9 @@ import math
 
 import numpy as np
 
+_MAX_CELLS = 2_000_000   # periods x events evaluated at once (memory bound)
+_MAX_FINE = 1024         # points per local refinement grid (time bound)
+
 
 @dataclass
 class BeaconResult:
@@ -65,6 +68,41 @@ class SpectralBeaconDetector:
         mad = np.median(np.abs(intervals - med)) * 1.4826  # ~sigma for normal
         return float(mad / med)
 
+    @staticmethod
+    def _resultant(t: np.ndarray, periods: np.ndarray) -> np.ndarray:
+        """Rayleigh resultant length R per period, in chunks to bound memory."""
+        out = np.empty(len(periods))
+        step = max(1, _MAX_CELLS // len(t))
+        for i in range(0, len(periods), step):
+            phase = np.outer(2.0 * math.pi / periods[i:i + step], t)
+            out[i:i + step] = np.hypot(np.cos(phase).sum(axis=1), np.sin(phase).sum(axis=1))
+        return out / len(t)
+
+    @staticmethod
+    def _fine_grid(centre: float, rel: float, span: float, pmin: float, pmax: float) -> np.ndarray:
+        """Linear grid over centre*(1 +/- rel), step <= P^2/(4*span), clipped to the band."""
+        lo, hi = max(pmin, centre * (1 - rel)), min(pmax, centre * (1 + rel))
+        if hi <= lo:
+            return np.empty(0)
+        k = int(math.ceil((hi - lo) * 4.0 * span / (lo * lo))) + 1
+        return np.linspace(lo, hi, min(max(k, 9), _MAX_FINE))
+
+    def _extend(self, t, P, R, grids):
+        extra = np.concatenate(grids)
+        return np.concatenate([P, extra]), np.concatenate([R, self._resultant(t, extra)])
+
+    @staticmethod
+    def _pick_fundamental(P: np.ndarray, R: np.ndarray, med: float, span: float):
+        """A strict beacon has R~1 at P, P/2, P/3...: among near-ties take the one at
+        the median interval, or the longest if no near-tie is close to it."""
+        ties = P[R >= 0.97 * R.max()]
+        near = float(ties[np.argmin(np.abs(ties - med))])
+        chosen = near if abs(near - med) <= 0.25 * med else float(ties.max())
+        # settle on the top of that peak rather than its shoulder
+        peak = np.flatnonzero(np.abs(P - chosen) <= chosen * chosen / (2.0 * span))
+        i = peak[np.argmax(R[peak])]
+        return float(P[i]), float(R[i])
+
     def rayleigh_scan(self, ts: np.ndarray):
         """Return (best_period, best_R, global_fap) over a log-spaced period grid.
 
@@ -82,18 +120,33 @@ class SpectralBeaconDetector:
         pmin = max(self.pmin, span / len(t) / 4.0)  # below mean interval is noise
         if pmax <= pmin:
             return None, 0.0, 1.0
-        periods = np.geomspace(pmin, pmax, self.n_periods)
         n = len(t)
-        best_R, best_P = 0.0, None
-        for P in periods:
-            phase = 2.0 * math.pi * (t / P)
-            C = np.cos(phase).sum()
-            S = np.sin(phase).sum()
-            R = math.sqrt(C * C + S * S) / n
-            if R > best_R:
-                best_R, best_P = R, float(P)
+        P = np.geomspace(pmin, pmax, self.n_periods)
+        R = self._resultant(t, P)
+        coarse_R = float(R.max())
+        # A coherence peak is only ~P^2/span wide, so on long captures the coarse
+        # grid steps straight over it. Re-scan finely around the best coarse hits
+        # and the median interval (where a real beacon's period should be).
+        rel = 1.5 * math.log(pmax / pmin) / max(1, self.n_periods - 1)
+        gaps = np.diff(t)
+        gaps = gaps[gaps > 0]
+        med = float(np.median(gaps))
+        local = [self._fine_grid(P[i], rel, span, pmin, pmax) for i in np.argsort(R)[-5:]]
+        local.append(self._fine_grid(med, 0.05, span, pmin, pmax))
+        P, R = self._extend(t, P, R, local)
+        # The best hit may be a harmonic (P/k); make sure its multiples were tried.
+        top = float(P[np.argmax(R)])
+        P, R = self._extend(t, P, R, [self._fine_grid(top * k, 0.001, span, pmin, pmax)
+                                      for k in range(2, 9)])
+        best_P, best_R = self._pick_fundamental(P, R, med, span)
         m_eff = max(1.0, (1.0 / pmin - 1.0 / pmax) * span)   # independent frequencies
-        single_fap = math.exp(-n * best_R * best_R)
+        # Refining finds the true top of each peak, not a grid sample of it; Davies'
+        # bound says that raises the chance maximum by ~sqrt(z), z = N*R^2.
+        # A hit the coarse grid already made was not refined, so it keeps the plain
+        # correction: otherwise short but perfect beacons (~10 check-ins) get lost.
+        refine = max(1.0, math.sqrt(n) * best_R)
+        single_fap = min(math.exp(-n * coarse_R * coarse_R),
+                         refine * math.exp(-n * best_R * best_R))
         global_fap = min(1.0, m_eff * single_fap)            # look-elsewhere corrected
         return best_P, best_R, global_fap
 
