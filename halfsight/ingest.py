@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from .analyzer import Analyzer
 from .pcap import read_pcap
 from .pipeline import FlowTable, Pipeline
+from .triage import Triage
 
 
 def run(path: str, backend: str = "auto", window_s: float = 60.0):
@@ -35,9 +37,11 @@ def run(path: str, backend: str = "auto", window_s: float = 60.0):
     pipe = Pipeline(sensor_id="pcap-ingest")
     alerts = pipe.run_window(flows, now=now, window_s=window_s)
     pipe.seal(now)
+    triage = Triage()
+    triage.add_window(flows, now)
     span = (last_ts - first_ts) if (first_ts is not None and last_ts is not None) else 0.0
     return {"packets": n, "flows": len(flows), "span_s": round(span, 2),
-            "alerts": alerts, "ledger": pipe.ledger.summary()}
+            "alerts": alerts, "ledger": pipe.ledger.summary(), "triage": triage.report()}
 
 
 def run_streaming(path: str, backend: str = "auto", window_s: float = 600.0,
@@ -45,14 +49,24 @@ def run_streaming(path: str, backend: str = "auto", window_s: float = 600.0,
     """Bounded-memory ingest for VERY large captures: the live analyzer, fed from a file."""
     alerts: list = []
     an = Analyzer(Pipeline(sensor_id="pcap-stream"), window_s=window_s, max_channels=max_channels,
-                  on_alerts=lambda found, now: alerts.extend(found))
+                  on_alerts=lambda found, now: alerts.extend(found), triage=Triage())
     for p in read_pcap(path, backend=backend):
         an.add_packet(p)
     an.finish()
     an.pipe.seal(an.clock + 1.0)
     span = an.clock - an.first_ts if an.first_ts is not None else 0.0
     return {"packets": an.packets, "windows": an.windows, "window_s": window_s,
-            "span_s": round(span, 2), "alerts": alerts, "ledger": an.pipe.ledger.summary()}
+            "span_s": round(span, 2), "alerts": alerts, "ledger": an.pipe.ledger.summary(),
+            "triage": an.triage.report()}
+
+
+def print_triage(t: dict, out=None) -> None:
+    """A list to work through, for networks big enough to need an order."""
+    if t["judged"] < 3:
+        return
+    print(f"\n  LOOK HERE FIRST: {t['judged']} of our machines, by how infected they act (a ranking, not an alarm)", file=out)
+    for m in t["machines"][:5]:
+        print(f"  {m['place']:3}. {m['host']:39} {'; '.join(m['why'])}", file=out)
 
 
 def main(argv=None):
@@ -61,10 +75,13 @@ def main(argv=None):
     ap.add_argument("--json", help="also write the full result as JSON to this path")
     ap.add_argument("--backend", default="auto", choices=["auto", "pure", "dpkt"])
     ap.add_argument("--window", type=float, default=None, help="analysis window seconds")
+    ap.add_argument("--home", metavar="NETS", help="the networks you protect, e.g. 147.32.0.0/16,10.0.0.0/8")
     ap.add_argument("--stream", action="store_true",
                     help="bounded-memory streaming mode (tumbling windows) for very large captures")
     args = ap.parse_args(argv)
 
+    if args.home:
+        os.environ["CYCLOPS_HOME"] = args.home
     window = args.window if args.window is not None else (600.0 if args.stream else 60.0)
     try:
         r = (run_streaming(args.pcap, backend=args.backend, window_s=window) if args.stream
@@ -91,6 +108,7 @@ def main(argv=None):
             ev = list(a.evidence.items())[:3]
             if ev:
                 print("             " + ", ".join(f"{k}={v}" for k, v in ev))
+    print_triage(r["triage"])
     led = r["ledger"]
     print(f"\n  WIRESEAL: {led['blocks']} blocks · chain "
           f"{'INTACT ✓' if led['chain_intact'] else 'BROKEN ✗'} · head {led['head']}")

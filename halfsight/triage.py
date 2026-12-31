@@ -10,6 +10,7 @@ day is not.
 """
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -79,12 +80,15 @@ class Triage:
         self.max_hosts = max_hosts
         self.hosts: Dict[str, _Host] = {}
         self.too_quiet = 0                  # host-windows with too little traffic to judge
+        self._lock = threading.Lock()       # the console reads the list while traffic is written into it
 
     def add_window(self, flows: Sequence[UniFlow], now: float) -> None:
         """Judge every home machine that sent something in this window."""
         if self.model is None:
             return
-        mine = [f for f in flows if self.home.inside(f.src_ip) and self.home.outside(f.dst_ip)]
+        # it learned from packets; exported flow records lack the half it leans on most
+        mine = [f for f in flows if not f.from_record
+                and self.home.inside(f.src_ip) and self.home.outside(f.dst_ip)]
         slices: Dict[int, List[UniFlow]] = {}
         start = min((f.start_ts for f in mine), default=0.0)
         for f in mine:
@@ -101,25 +105,33 @@ class Triage:
             return
         x = matrix(f, self.model.names)[enough]
         odds = _log_odds(self.model.predict(x))
-        for ip, row, o in zip((names[i] for i in ids[enough]), x, odds):
-            host = self.hosts.pop(ip, None) or _Host()
-            if len(self.hosts) >= self.max_hosts:
-                self.hosts.pop(next(iter(self.hosts)))
-            self.hosts[ip] = host
-            host.total += float(o)
-            host.windows += 1
-            host.last = now
-            for name, v in self.model.explain(row).items():
-                old = host.why.get(name, (0.0, 0.0))
-                host.why[name] = (old[0] + v, old[1] + float(np.nan_to_num(row[self.model.names.index(name)])))
+        why = [self.model.explain(row) for row in x]
+        with self._lock:
+            for ip, row, o, moved in zip((names[i] for i in ids[enough]), np.nan_to_num(x), odds, why):
+                host = self.hosts.pop(ip, None) or _Host()
+                if len(self.hosts) >= self.max_hosts:
+                    self.hosts.pop(next(iter(self.hosts)))
+                self.hosts[ip] = host
+                host.total += float(o)
+                host.windows += 1
+                host.last = now
+                for value, (name, v) in zip(row, moved.items()):
+                    old = host.why.get(name, (0.0, 0.0))
+                    host.why[name] = (old[0] + v, old[1] + float(value))
 
     def top(self, n: int = 10) -> List[dict]:
         """The first machines to open, with the reasons in words."""
-        order = sorted(self.hosts.items(), key=lambda kv: -kv[1].total / kv[1].windows)
-        return [{"host": ip, "place": i + 1, "of": len(order), "windows": h.windows,
-                 "score": round(h.total / h.windows, 3), "odder_than": self._percentile(h.total / h.windows),
-                 "why": self._reasons(h), "last_ts": h.last}
-                for i, (ip, h) in enumerate(order[:n])]
+        with self._lock:
+            order = sorted(self.hosts.items(), key=lambda kv: -kv[1].total / kv[1].windows)
+            return [{"host": ip, "place": i + 1, "of": len(order), "windows": h.windows,
+                     "score": round(h.total / h.windows, 3), "odder_than": self._percentile(h.total / h.windows),
+                     "why": self._reasons(h), "last_ts": h.last}
+                    for i, (ip, h) in enumerate(order[:n])]
+
+    def report(self, n: int = 10) -> dict:
+        campus = self.model.extra.get("campus") if self.model else None
+        return {"machines": self.top(n), "judged": len(self.hosts), "too_quiet": self.too_quiet,
+                "compared_with": 0 if campus is None else len(campus)}
 
     def _percentile(self, score: float) -> Optional[float]:
         """Share of real campus machines that act less infected than this."""

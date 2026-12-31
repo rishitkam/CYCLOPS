@@ -22,7 +22,9 @@ from typing import List, Optional
 
 from . import ingest, sources
 from .analyzer import Analyzer
+from .home import HomeNet
 from .pipeline import Pipeline
+from .triage import Triage
 from .types import Alert
 
 
@@ -59,7 +61,7 @@ def _plain(text: str) -> str:
 
 def run_source(source: sources.Source, args) -> int:
     an = Analyzer(Pipeline(sensor_id=args.sensor), window_s=args.window, peek_s=args.peek,
-                  repeat_s=args.repeat, on_alerts=_print_alerts(args.json))
+                  repeat_s=args.repeat, on_alerts=_print_alerts(args.json), triage=Triage())
     signal.signal(signal.SIGTERM, lambda *_: source.stop())
     print(f"cyclops: watching {source.name}, full check every {args.window:g} s, "
           f"floods and scans every {args.peek:g} s", file=sys.stderr)
@@ -68,6 +70,7 @@ def run_source(source: sources.Source, args) -> int:
     except KeyboardInterrupt:
         source.stop()
     an.pipe.seal(an.clock + 1.0)
+    ingest.print_triage(an.triage.report(), sys.stderr)
     led = an.pipe.ledger.summary()
     seen = f"{an.packets:,} packets" + (f", {an.records:,} flow records" if an.records else "")
     print(f"cyclops: {seen}, {an.windows} windows, ledger head {led['head']}", file=sys.stderr)
@@ -107,6 +110,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     timing.add_argument("--peek", type=float, default=10.0, metavar="S", help="seconds between flood and scan checks")
     timing.add_argument("--repeat", type=float, default=3600.0, metavar="S", help="raise the same alert again after this long")
     timing.add_argument("--sensor", default=os.getenv("CYCLOPS_SENSOR", "cyclops-01"), help="name written into the evidence")
+    timing.add_argument("--home", metavar="NETS", help="the networks you protect, e.g. 147.32.0.0/16,10.0.0.0/8")
     timing.add_argument("--json", action="store_true", help="one JSON object per alert")
     net = argparse.ArgumentParser(add_help=False)
     net.add_argument("--bind", default="127.0.0.1", help="address for flow exporters (0.0.0.0 for all)")
@@ -133,7 +137,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     one.add_argument("--replay", metavar="FILE")
 
     args = ap.parse_args(argv)
+    if args.home:
+        os.environ["CYCLOPS_HOME"] = args.home      # read by every part that asks what is ours
     try:
+        HomeNet()                                   # a typo should stop us here, not an hour in
         return _serve(args) if args.command == "serve" else run_source(_source_from(args), args)
     except (OSError, ValueError) as e:
         print(f"cyclops: {e}", file=sys.stderr)

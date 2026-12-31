@@ -78,3 +78,20 @@ def test_memory_is_bounded():
     t = Triage(HomeNet(["10.0.0.0/8"]), max_hosts=5)
     t.add_window(sum((web(f"10.0.0.{i}", 8) for i in range(1, 12)), []), 300)
     assert len(t.hosts) == 5
+
+
+def test_flow_records_are_not_ranked():
+    """The model learned from packets. Judging records with it would be guessing."""
+    t = Triage(HomeNet(["10.0.0.0/8"]))
+    flows = knocking("10.0.0.66", 200)
+    for f in flows:
+        f.from_record = True
+    t.add_window(flows, 300)
+    assert t.report()["judged"] == 0
+
+
+def test_home_can_be_set_on_the_command_line(capsys, monkeypatch):
+    from halfsight import cli
+    monkeypatch.setenv("CYCLOPS_HOME", "")
+    assert cli.main(["replay", "nothing.pcap", "--home", "10.0.0.0/99"]) == 2
+    assert "10.0.0.0/99" in capsys.readouterr().err

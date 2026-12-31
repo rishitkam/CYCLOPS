@@ -17,6 +17,7 @@ from __future__ import annotations
 import time
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
+from .triage import Triage
 from .pipeline import BENIGN_PERIODIC_PORTS, FlowTable, Pipeline
 from .types import Alert, Packet, UniFlow
 
@@ -105,14 +106,16 @@ class Analyzer:
                  peek_s: Optional[float] = None, repeat_s: Optional[float] = None,
                  max_flows: int = 200_000, max_channels: int = 200_000,
                  on_alerts: Optional[Callable[[List[Alert], float], None]] = None,
-                 on_window: Optional[Callable[[List[UniFlow], float], None]] = None):
+                 on_window: Optional[Callable[[List[UniFlow], float], None]] = None,
+                 triage: Optional[Triage] = None):
         """`peek_s`: how often to run the urgent checks between windows (None: never).
-        `repeat_s`: raise the same alert again after this long (None: once per run)."""
+        `repeat_s`: raise the same alert again after this long (None: once per run).
+        `triage`: ranks our machines by how infected they act; it never raises anything."""
         self.pipe = pipeline or Pipeline()
         self.pipe.wanted = self._wanted
         self.window_s, self.peek_s, self.repeat_s = window_s, peek_s, repeat_s
         self.max_flows = max_flows
-        self.on_alerts, self.on_window = on_alerts, on_window
+        self.on_alerts, self.on_window, self.triage = on_alerts, on_window, triage
         self.table = FlowTable()
         self.channels = ChannelMemory(max_channels, self.pipe.beacon.min_events)
         self.lines = ChannelMemory(max(2, max_channels // 10), 2 * self.pipe.beacon.min_events)
@@ -202,6 +205,8 @@ class Analyzer:
                     c.next_look = 2 * c.events
                     alerts.append(self._look(c, now, line))
         self._deliver([a for a in alerts if a], now)
+        if self.triage:
+            self.triage.add_window(flows, now)
         if self.on_window:
             self.on_window(flows, now)
 
