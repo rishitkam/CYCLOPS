@@ -183,7 +183,10 @@ class Pipeline:
               "seen_from": "server side" if answering else "client side"}
         if self._too_many_clocks(caller, server) and len(points) == 1:
             return self._folded(caller, flows, ev, now)
-        title = f"C2 beacon {caller} -> {server} every ~{br.period_s}s (jitter {br.jitter_pct}%)"
+        if conf >= 0.7:
+            title = f"C2 beacon {caller} -> {server} every ~{br.period_s}s (jitter {br.jitter_pct}%)"
+        else:                                       # a clock proves software, not malware
+            title = f"{caller} calls {server} on a clock, every ~{br.period_s}s (jitter {br.jitter_pct}%)"
         if line:
             f = flows[0]
             hours = (f.last_ts - f.start_ts) / 3600

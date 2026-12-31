@@ -201,3 +201,14 @@ def test_streaming_a_real_infection_finds_what_one_big_window_finds():
     live = {(a.threat, a.flow_key) for a in run_streaming(REAL, window_s=300.0)["alerts"]}
     assert ("encrypted_c2", "10.0.0.101->103.207.42.11") in live
     print(whole ^ live)
+
+
+def test_a_clock_alone_is_not_called_c2():
+    """Say what was seen. Lots of honest software checks in every minute."""
+    out, an = collect(window_s=300.0)
+    for i in range(40):
+        an.add_packet(Packet(1000.0 + 60 * i, "10.0.0.5", "198.51.100.9", 4000 + i, 443, "TCP", 300 + 97 * (i % 7),
+                             tcp_flags=FLAG_ACK | FLAG_PSH))
+    an.finish()
+    alert = out[0][2]
+    assert alert.confidence < 0.7 and "C2" not in alert.title and "on a clock" in alert.title
