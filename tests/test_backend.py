@@ -124,3 +124,18 @@ def test_proof_can_be_checked_with_nothing_but_sha256(state):
         for prev, cur in zip(headers, headers[1:]):
             assert json.loads(cur["text"])["prev_hash"] == h(prev["text"].encode())
         assert h(headers[-1]["text"].encode()) == c.get("/api/status").json()["ledger"]["head"]
+
+
+def test_console_treats_captured_text_as_hostile(state):
+    """Domains in a capture are attacker-written. Every value the console interpolates
+    must go through esc(), and the browser must refuse inline script anyway."""
+    import re
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "frontend" / "app.js").read_text()
+    fields = re.findall(r"\$\{([^}]*\b[a-z]\.[a-z_]+[^}]*)\}", js)
+    assert fields and all(f.startswith(("esc(", "sevClass(")) for f in fields), fields
+    app = boot()
+    with TestClient(app.app) as c:
+        page = c.get("/")
+        assert "script-src 'self'" in page.headers["content-security-policy"]
+        assert "<script>" not in page.text and "<style>" not in page.text and "style=" not in page.text

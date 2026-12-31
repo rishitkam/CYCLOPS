@@ -11,12 +11,27 @@ from fastapi.responses import JSONResponse
 
 from .service import CyclopsService
 
-app = FastAPI(title="CYCLOPS API", version="0.2.0",
+app = FastAPI(title="CYCLOPS API", version="0.5.0", docs_url=None, redoc_url=None,
               description="Queued passive one-way network detection API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000",
                     "http://127.0.0.1:3000"], allow_credentials=False,
                     allow_methods=["GET", "POST"], allow_headers=["*"])
 service = CyclopsService()
+
+# Second lock on the same door: even if some markup slips past the escaping, the
+# browser will not run inline scripts or talk to any other host.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+       "connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; "
+       "form-action 'none'; frame-ancestors 'none'")
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = CSP
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @app.get("/api/status")
