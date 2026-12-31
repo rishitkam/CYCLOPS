@@ -7,7 +7,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 import hashlib
-from collections import Counter
 
 from .types import Packet, UniFlow, Alert
 from .domains import is_local_name, registrable_domain, registrable_label
@@ -16,7 +15,7 @@ from .home import HomeNet
 from .detectors.beaconing import SpectralBeaconDetector
 from .detectors.dga import DGAClassifier
 from .detectors.dns_tunnel import DNSTunnelDetector
-from .detectors.encrypted import USUAL_PORTS, EncryptedSessionDetector
+from .detectors.encrypted import EncryptedSessionDetector
 from .detectors.floods import FloodSlowlorisDetector
 from .detectors.recon import ReconExfilDetector
 from .evidence.ledger import EvidenceLedger, EvidenceBundle
@@ -170,9 +169,7 @@ class Pipeline:
         ev = {**br.evidence, "period_s": br.period_s, "jitter_pct": br.jitter_pct,
               "timing_score": br.confidence,
               "seen_from": "server side" if answering else "client side"}
-        # an odd port does not make a peer-to-peer client an implant; silence or a hidden name might
-        weak = all(k == "timing" or k.startswith("unusual port") for k in points)
-        if self._too_many_clocks(caller, server) and weak:
+        if self._too_many_clocks(caller, server) and len(points) == 1:
             return self._folded(caller, flows, ev, now)
         a = Alert(now, "beaconing", "c2_beaconing", severity_for(conf), conf, f"{caller}->{server}",
                   f"C2 beacon {caller} -> {server} every ~{br.period_s}s (jitter {br.jitter_pct}%)",
@@ -204,11 +201,9 @@ class Pipeline:
         """A clock proves software, not malware: web pages, players and monitors poll too.
 
         On real campus traffic nearly every perfect clock was one of those, so timing
-        alone stops at "low" and only other evidence takes it further."""
+        alone stops at "low" and only other evidence takes it further.
+        An unusual port is not such evidence: there, it mostly meant peer-to-peer."""
         points = {"timing": round(0.48 * timing, 3)}
-        port = Counter(f.src_port if answering else f.dst_port for f in flows).most_common(1)[0][0]
-        if port not in USUAL_PORTS and port != 80:
-            points[f"unusual port {port}"] = 0.1
         if not answering and all(f.proto == "TCP" and f.syn and not f.ack for f in flows):
             points["nobody ever answers"] = 0.1
         hello = next((f.hello for f in flows if f.hello is not None), None)
