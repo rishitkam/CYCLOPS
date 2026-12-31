@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import eye, results
+from .door import Door
 from .service import CyclopsService
 
 app = FastAPI(title="CYCLOPS API", version="0.5.0", docs_url=None, redoc_url=None,
@@ -37,6 +38,9 @@ async def security_headers(request, call_next):
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers.setdefault("Cache-Control", "no-cache")    # ask first, or an upgrade shows yesterday's page
     return response
+
+
+app.add_middleware(Door, password=os.getenv("CYCLOPS_PASSWORD", ""))      # added last, so it stands outermost
 
 
 @app.get("/api/status")

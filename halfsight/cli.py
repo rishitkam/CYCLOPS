@@ -90,6 +90,9 @@ def _serve(args) -> int:
     source = _source_from(args)
     if source is not None:
         api.service.start_live(source, window_s=args.window, peek_s=args.peek, repeat_s=args.repeat)
+    if args.host not in ("127.0.0.1", "localhost", "::1") and not os.getenv("CYCLOPS_PASSWORD"):
+        print("cyclops: the console is open to the network without a password. Set CYCLOPS_PASSWORD to lock it.",
+              file=sys.stderr)
     uvicorn.run(api.app, host=args.host, port=args.port, log_level="warning")
     api.service.stop_live()
     return 0

@@ -288,3 +288,17 @@ def test_results_page_shows_only_measured_numbers(state, monkeypatch):
     sealed = d["families"]["sealed"]
     assert sealed["raised_loudly"] <= sealed["noticed_at_all"] <= sealed["families"]
     assert all(x["seen_only"] <= 1 for x in d["ranking"]["days"]) and d["price"] and d["names"]["browsing"]
+
+
+def test_the_password_locks_everything_but_the_proof(state, monkeypatch):
+    from starlette.websockets import WebSocketDisconnect
+    monkeypatch.setenv("CYCLOPS_PASSWORD", "test-only")
+    with TestClient(boot().app) as c:
+        assert [c.get(u).status_code for u in ("/", "/api/status", "/api/alerts", "/app.js")] == [401] * 4
+        assert c.get("/api/status", auth=("me", "wrong")).status_code == 401
+        assert c.get("/api/status", headers={"Authorization": "Basic %%%"}).status_code == 401
+        assert c.get("/api/status", auth=("anyone", "test-only")).status_code == 200
+        assert c.get("/proof.html").status_code == 200 and c.get("/api/ledger/headers").status_code == 200
+        with pytest.raises(WebSocketDisconnect):
+            with c.websocket_connect("/api/live") as ws:
+                ws.receive_json()
