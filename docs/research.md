@@ -78,9 +78,9 @@ like healthy campus machines.
 
 | Put these two side by side | The model picks the first as sicker |
 |---|---|
-| infected lab machine, healthy campus machine | 98% of the time |
-| **healthy** lab machine, healthy campus machine | 89% of the time |
-| infected lab machine, healthy lab machine | 76% of the time |
+| infected lab machine, healthy campus machine | 97% of the time |
+| **healthy** lab machine, healthy campus machine | 91% of the time |
+| infected lab machine, healthy lab machine | 74% of the time |
 
 The first row is what a slide would show. The second row says most of it is recognising a
 lab. We quote neither: our ranking results compare machines on the same campus on the
@@ -109,6 +109,25 @@ UDP, cut every 1, 2, 5 and 30 minutes, idle and busy: silent. Real beacons still
 A campus with 500,000 names a day has 15,000 that look periodic. The authors do not alert
 on them. They rank them and hand an analyst about ten a day. That is the shape of our
 "Look here first" list, and why the host model is never allowed to raise an alarm.
+
+### The dumb baseline nearly won (3)
+
+Paper 3 says to always show one, so we did: order the machines by how many others never
+answered them. No learning at all. How far down the list is the infected machine?
+
+| | Our model | Dumb count | Both together |
+|---|---|---|---|
+| Nine days we had seen, average | 6.8% | 16.5% | 5.8% |
+| Nine days we had seen, worst | 14.0% | 71.7% | 24.4% |
+| **Four sealed days, average** | 0.9% | 0.0% | 0.1% |
+
+The count finds every machine that scans or sends spam. It is lost when a machine floods one
+victim, which is where the model earns its place. So the product adds them up.
+
+We wrote that rule and its weight into git (`ab30945`) before opening days 1, 2, 3 and 9, and
+opened them once. They agree with it, but do not prove the model is needed: all four had
+scanners or spammers on them, and there the plain count alone was just as good. The model's
+case rests on days 10 and 11, which we had seen.
 
 ## Saying "I can't tell" (4, 8)
 
