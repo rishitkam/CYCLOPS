@@ -1,0 +1,440 @@
+{
+ "recipe": "extra trees",
+ "tuned_on": [
+  5,
+  7,
+  10,
+  11,
+  12
+ ],
+ "features": {
+  "plain": 26,
+  "plain+rebuilt": 33,
+  "plain+real": 30
+ },
+ "campus": {
+  "host_windows": 21058,
+  "enough_to_judge": 9528,
+  "scenarios": [
+   5,
+   6,
+   7,
+   8,
+   10,
+   11,
+   12
+  ],
+  "infected_windows": 98
+ },
+ "archive": {
+  "infected_windows": 11297,
+  "clean_windows": 68,
+  "families": 57
+ },
+ "one_number_alone": {
+  "unanswered_peers": {
+   "auc": 0.6463,
+   "ap_by_family": 0.249,
+   "machines_caught": "1/20"
+  },
+  "flows": {
+   "auc": 0.8126,
+   "ap_by_family": 0.05,
+   "machines_caught": "0/20"
+  },
+  "peers": {
+   "auc": 0.7403,
+   "ap_by_family": 0.076,
+   "machines_caught": "0/20"
+  },
+  "regularity": {
+   "auc": 0.5429,
+   "ap_by_family": 0.023,
+   "machines_caught": "0/20"
+  }
+ },
+ "plain": {
+  "auc": 0.8253,
+  "ap_by_family": 0.083,
+  "recall_by_family": 0.0,
+  "machines_caught": "0/20",
+  "background_alerts_per_hour": 1.49,
+  "places": {
+   "5": {
+    "family": "Virut",
+    "infected": 1,
+    "others": 104,
+    "top_share": 0.2115,
+    "best": 0.2115,
+    "in_top_10": 0
+   },
+   "6": {
+    "family": "Donbot",
+    "infected": 1,
+    "others": 177,
+    "top_share": 0.0113,
+    "best": 0.0113,
+    "in_top_10": 1
+   },
+   "7": {
+    "family": "Sogou",
+    "infected": 1,
+    "others": 110,
+    "top_share": 0.2182,
+    "best": 0.2182,
+    "in_top_10": 0
+   },
+   "8": {
+    "family": "Murlo",
+    "infected": 1,
+    "others": 162,
+    "top_share": 0.2099,
+    "best": 0.2099,
+    "in_top_10": 0
+   },
+   "10": {
+    "family": "Rbot",
+    "infected": 10,
+    "others": 164,
+    "top_share": 0.2866,
+    "best": 0.2622,
+    "in_top_10": 0
+   },
+   "11": {
+    "family": "Rbot",
+    "infected": 3,
+    "others": 104,
+    "top_share": 0.25,
+    "best": 0.25,
+    "in_top_10": 0
+   },
+   "12": {
+    "family": "NSIS.ay",
+    "infected": 3,
+    "others": 143,
+    "top_share": 0.2028,
+    "best": 0.1678,
+    "in_top_10": 0
+   }
+  },
+  "scenarios": {
+   "5": {
+    "family": "Virut",
+    "infected_windows": 8,
+    "caught_windows": 0.0,
+    "machines": 1,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null
+    },
+    "ap": 0.04,
+    "background_alerts_per_hour": 1.71,
+    "background_hosts_alerted": 1,
+    "background_hosts": 101,
+    "normal_false_alarms": 0,
+    "normal_windows": 16
+   },
+   "6": {
+    "family": "Donbot",
+    "infected_windows": 50,
+    "caught_windows": 0.0,
+    "machines": 1,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null
+    },
+    "ap": 0.244,
+    "background_alerts_per_hour": 2.31,
+    "background_hosts_alerted": 1,
+    "background_hosts": 174,
+    "normal_false_alarms": 0,
+    "normal_windows": 78
+   },
+   "7": {
+    "family": "Sogou",
+    "infected_windows": 2,
+    "caught_windows": 0.0,
+    "machines": 1,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null
+    },
+    "ap": 0.014,
+    "background_alerts_per_hour": 0.0,
+    "background_hosts_alerted": 0,
+    "background_hosts": 107,
+    "normal_false_alarms": 0,
+    "normal_windows": 15
+   },
+   "8": {
+    "family": "Murlo",
+    "infected_windows": 36,
+    "caught_windows": 0.0,
+    "machines": 1,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null
+    },
+    "ap": 0.043,
+    "background_alerts_per_hour": 0.0,
+    "background_hosts_alerted": 0,
+    "background_hosts": 159,
+    "normal_false_alarms": 0,
+    "normal_windows": 54
+   },
+   "10": {
+    "family": "Rbot",
+    "infected_windows": 20,
+    "caught_windows": 0.0,
+    "machines": 10,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null,
+     ".191": null,
+     ".192": null,
+     ".193": null,
+     ".204": null,
+     ".205": null,
+     ".206": null,
+     ".207": null,
+     ".208": null,
+     ".209": null
+    },
+    "ap": 0.012,
+    "background_alerts_per_hour": 2.4,
+    "background_hosts_alerted": 1,
+    "background_hosts": 161,
+    "normal_false_alarms": 0,
+    "normal_windows": 90
+   },
+   "11": {
+    "family": "Rbot",
+    "infected_windows": 6,
+    "caught_windows": 0.0,
+    "machines": 3,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null,
+     ".191": null,
+     ".192": null
+    },
+    "ap": 0.036,
+    "background_alerts_per_hour": 3.0,
+    "background_hosts_alerted": 1,
+    "background_hosts": 101,
+    "normal_false_alarms": 0,
+    "normal_windows": 12
+   },
+   "12": {
+    "family": "NSIS.ay",
+    "infected_windows": 74,
+    "caught_windows": 0.0,
+    "machines": 3,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null,
+     ".191": null,
+     ".192": null
+    },
+    "ap": 0.131,
+    "background_alerts_per_hour": 0.0,
+    "background_hosts_alerted": 0,
+    "background_hosts": 140,
+    "normal_false_alarms": 0,
+    "normal_windows": 45
+   }
+  }
+ },
+ "plain+rebuilt": {
+  "auc": 0.8942,
+  "ap_by_family": 0.114,
+  "recall_by_family": 0.0,
+  "machines_caught": "0/20",
+  "background_alerts_per_hour": 1.03,
+  "places": {
+   "5": {
+    "family": "Virut",
+    "infected": 1,
+    "others": 104,
+    "top_share": 0.0962,
+    "best": 0.0962,
+    "in_top_10": 0
+   },
+   "6": {
+    "family": "Donbot",
+    "infected": 1,
+    "others": 177,
+    "top_share": 0.0169,
+    "best": 0.0169,
+    "in_top_10": 1
+   },
+   "7": {
+    "family": "Sogou",
+    "infected": 1,
+    "others": 110,
+    "top_share": 0.1545,
+    "best": 0.1545,
+    "in_top_10": 0
+   },
+   "8": {
+    "family": "Murlo",
+    "infected": 1,
+    "others": 162,
+    "top_share": 0.1235,
+    "best": 0.1235,
+    "in_top_10": 0
+   },
+   "10": {
+    "family": "Rbot",
+    "infected": 10,
+    "others": 164,
+    "top_share": 0.1341,
+    "best": 0.122,
+    "in_top_10": 0
+   },
+   "11": {
+    "family": "Rbot",
+    "infected": 3,
+    "others": 104,
+    "top_share": 0.1538,
+    "best": 0.1538,
+    "in_top_10": 0
+   },
+   "12": {
+    "family": "NSIS.ay",
+    "infected": 3,
+    "others": 143,
+    "top_share": 0.0769,
+    "best": 0.0629,
+    "in_top_10": 1
+   }
+  },
+  "scenarios": {
+   "5": {
+    "family": "Virut",
+    "infected_windows": 8,
+    "caught_windows": 0.0,
+    "machines": 1,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null
+    },
+    "ap": 0.068,
+    "background_alerts_per_hour": 0.0,
+    "background_hosts_alerted": 0,
+    "background_hosts": 101,
+    "normal_false_alarms": 0,
+    "normal_windows": 16
+   },
+   "6": {
+    "family": "Donbot",
+    "infected_windows": 50,
+    "caught_windows": 0.0,
+    "machines": 1,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null
+    },
+    "ap": 0.241,
+    "background_alerts_per_hour": 2.31,
+    "background_hosts_alerted": 1,
+    "background_hosts": 174,
+    "normal_false_alarms": 0,
+    "normal_windows": 78
+   },
+   "7": {
+    "family": "Sogou",
+    "infected_windows": 2,
+    "caught_windows": 0.0,
+    "machines": 1,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null
+    },
+    "ap": 0.02,
+    "background_alerts_per_hour": 0.0,
+    "background_hosts_alerted": 0,
+    "background_hosts": 107,
+    "normal_false_alarms": 0,
+    "normal_windows": 15
+   },
+   "8": {
+    "family": "Murlo",
+    "infected_windows": 36,
+    "caught_windows": 0.0,
+    "machines": 1,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null
+    },
+    "ap": 0.059,
+    "background_alerts_per_hour": 2.67,
+    "background_hosts_alerted": 1,
+    "background_hosts": 159,
+    "normal_false_alarms": 0,
+    "normal_windows": 54
+   },
+   "10": {
+    "family": "Rbot",
+    "infected_windows": 20,
+    "caught_windows": 0.0,
+    "machines": 10,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null,
+     ".191": null,
+     ".192": null,
+     ".193": null,
+     ".204": null,
+     ".205": null,
+     ".206": null,
+     ".207": null,
+     ".208": null,
+     ".209": null
+    },
+    "ap": 0.022,
+    "background_alerts_per_hour": 0.0,
+    "background_hosts_alerted": 0,
+    "background_hosts": 161,
+    "normal_false_alarms": 0,
+    "normal_windows": 90
+   },
+   "11": {
+    "family": "Rbot",
+    "infected_windows": 6,
+    "caught_windows": 0.0,
+    "machines": 3,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null,
+     ".191": null,
+     ".192": null
+    },
+    "ap": 0.055,
+    "background_alerts_per_hour": 0.0,
+    "background_hosts_alerted": 0,
+    "background_hosts": 101,
+    "normal_false_alarms": 0,
+    "normal_windows": 12
+   },
+   "12": {
+    "family": "NSIS.ay",
+    "infected_windows": 74,
+    "caught_windows": 0.0,
+    "machines": 3,
+    "machines_caught": 0,
+    "minutes_to_catch": {
+     ".165": null,
+     ".191": null,
+     ".192": null
+    },
+    "ap": 0.258,
+    "background_alerts_per_hour": 0.0,
+    "background_hosts_alerted": 0,
+    "background_hosts": 140,
+    "normal_false_alarms": 0,
+    "normal_windows": 45
+   }
+  }
+ }
+}
