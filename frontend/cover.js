@@ -11,6 +11,12 @@ function off(e) {
   return `${e > 0 ? "+" : "−"}${p < 0.01 ? "<0.01" : p.toFixed(p < 1 ? 2 : 1)}%`;
 }
 
+// Below a tenth of a percent wide, the range only repeats the number.
+function range(r) {
+  if (!r.range || r.range[1] - r.range[0] < r.rebuilt / 1000) return "";
+  return h("div", { class: "why" }, `${size(r.range[0])} to ${size(r.range[1])}`);
+}
+
 function table(rows, truth) {
   const heads = ["Connection", "We saw sent", "Rebuilt reply", truth && "Real reply", truth && "Off by", "Round trip", truth && "Real round trip"].filter(Boolean);
   const ms = x => x == null ? "no" : `${x.toFixed(1)} ms`;
@@ -20,7 +26,7 @@ function table(rows, truth) {
       h("tbody", {}, rows.map(r => h("tr", {},
         h("th", { scope: "row" }, place(r)),
         cell("We saw sent", "n seen", size(r.sent)),
-        cell("Rebuilt reply", "n built", r.rebuilt == null ? `can't tell: ${r.why_not}` : `${num(r.rebuilt)} B`),
+        cell("Rebuilt reply", "n built", r.rebuilt == null ? `can't tell: ${r.why_not}` : `${num(r.rebuilt)} B`, range(r)),
         truth && cell("Real reply", "n", `${num(r.real)} B`),
         truth && cell("Off by", "n " + (r.error == null ? "" : Math.abs(r.error) <= 0.01 ? "good" : "off"), off(r.error)),
         cell("Round trip", "n built", ms(r.rtt_ms)),
@@ -66,6 +72,7 @@ export function showEye(form, out, status) {
         real.textContent = `They really sent ${num(t.real_bytes)} bytes.`;
         fill(rows, table(t.connections, true));
         fill(summary, h("p", {}, `${num(t.exact)} of ${num(t.judged)} connections exact to the byte. The total is off by ${pctOff(t.total_error)}.`,
+          ` ${num(t.inside_range)} landed in the range we gave first. We promise 9 in 10.`,
           t.declined ? ` We declined to guess ${num(t.declined)}, because nothing in our half measured them.` : ""));
         found.append(threats("Threats found with both", t.threats_both_eyes));
         button.remove();

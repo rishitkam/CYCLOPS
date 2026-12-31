@@ -237,6 +237,7 @@ def test_cover_one_eye_commits_before_it_reveals(state):
         sealed = c.get(f"/api/evidence/{r['evidence_id']}/proof").json()
         assert [x[-1] for x in json.loads(sealed["payload"])["alert"]["connections"]] == [50_000, 7_300, 900]
         t = c.get(f"/api/eye/{r['id']}/truth").json()
+        assert t["inside_range"] == 3 and all(low <= high for low, high in (r["range"] for r in t["connections"]))
         assert t["exact"] == 3 and t["real_bytes"] == t["rebuilt_bytes"] == 58_200
         assert abs(t["connections"][0]["rtt_ms"] - 20.1) < 0.2 and abs(t["connections"][0]["real_rtt_ms"] - 20) < 0.2
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Tuple
 
+from .caliber import reply_range
 from .coverage import _reply
 from .halfflow import HalfFlowReconstructor
 from .pipeline import FlowTable
@@ -65,6 +66,7 @@ def rebuild(visible: Iterable[UniFlow]) -> List[dict]:
         out.append({"src": f.src_ip, "sport": f.src_port, "dst": f.dst_ip, "dport": f.dst_port,
                     "proto": f.proto, "sent": f.bytes, "name": f.sni_names[0] if f.sni_names else None,
                     "rebuilt": guess, "why_not": reason,
+                    "range": None if guess is None else reply_range(guess),
                     "rtt_ms": round(f.handshake_rtt * 1000, 2) if f.handshake_rtt is not None
                     and f.handshake_rtt <= 3.0 else None})
     out.sort(key=lambda r: -(r["rebuilt"] if r["rebuilt"] is not None else -1))
@@ -78,7 +80,7 @@ def _unseen_bytes(f: UniFlow, hf: HalfFlowReconstructor) -> int:
 
 def grade(rebuilt: List[dict], hidden: FlowTable, visible: FlowTable) -> dict:
     """Add the truth to each row and sum up. Rows we declined to answer stay declined."""
-    rows, real, guess, errors, exact = [], 0, 0, [], 0
+    rows, real, guess, errors, exact, inside = [], 0, 0, [], 0, 0
     for r in rebuilt:
         k = (r["dst"], r["src"], r["dport"], r["sport"], r["proto"])
         f = hidden.flows.get(k)
@@ -87,6 +89,8 @@ def grade(rebuilt: List[dict], hidden: FlowTable, visible: FlowTable) -> dict:
         if r["rebuilt"] is not None:
             real, guess = real + true, guess + r["rebuilt"]
             exact += abs(r["rebuilt"] - true) <= 1          # a closing FIN counts as one byte
+            row["inside"] = r["range"][0] - 1 <= true <= r["range"][1]
+            inside += row["inside"]
             if true:
                 row["error"] = round((r["rebuilt"] - true) / true, 6)
                 errors.append(abs(row["error"]))
@@ -97,7 +101,7 @@ def grade(rebuilt: List[dict], hidden: FlowTable, visible: FlowTable) -> dict:
     errors.sort()
     judged = sum(r["rebuilt"] is not None for r in rows)
     return {"connections": rows, "judged": judged, "declined": len(rows) - judged,
-            "real_bytes": real, "rebuilt_bytes": guess, "exact": exact,
+            "real_bytes": real, "rebuilt_bytes": guess, "exact": exact, "inside_range": inside,
             "total_error": round((guess - real) / real, 6) if real else None,
             "median_error": errors[len(errors) // 2] if errors else None,
             "within_1pct": round(sum(e <= 0.01 for e in errors) / len(errors), 4) if errors else None}
