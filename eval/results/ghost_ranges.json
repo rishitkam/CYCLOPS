@@ -1,142 +1,187 @@
 {
   "level": 0.9,
   "scenarios": [
+    1,
+    2,
+    3,
+    4,
     5,
     6,
     7,
     8,
+    9,
     10,
     11,
     12,
     13
   ],
-  "connections": 1813851,
+  "connections": 6547866,
   "bands": {
     "under 1 kB": {
       "less": 1.122018,
-      "more": 0.501187,
-      "connections": 1106591
+      "more": 0.354813,
+      "connections": 3859463
     },
     "1 to 10 kB": {
       "less": 0.000891,
-      "more": 0.177828,
-      "connections": 478785
+      "more": 0.141254,
+      "connections": 1762952
     },
     "10 to 100 kB": {
       "less": 8.9e-05,
-      "more": 0.050119,
-      "connections": 197101
+      "more": 0.056234,
+      "connections": 794940
     },
     "100 kB to 1 MB": {
       "less": 1e-05,
-      "more": 0.1,
-      "connections": 24646
+      "more": 0.223872,
+      "connections": 106131
     },
     "over 1 MB": {
       "less": 1e-06,
-      "more": 0.039811,
-      "connections": 6728
+      "more": 0.050119,
+      "connections": 24380
     }
   },
   "held_out_coverage": {
+    "1": {
+      "all": 0.9297,
+      "under 1 kB": 0.9418,
+      "1 to 10 kB": 0.909,
+      "10 to 100 kB": 0.9085,
+      "100 kB to 1 MB": 0.9866,
+      "over 1 MB": 0.9611
+    },
+    "2": {
+      "all": 0.9298,
+      "under 1 kB": 0.9474,
+      "1 to 10 kB": 0.9032,
+      "10 to 100 kB": 0.9024,
+      "100 kB to 1 MB": 0.9737,
+      "over 1 MB": 0.8874
+    },
+    "3": {
+      "all": 0.9443,
+      "under 1 kB": 0.9751,
+      "1 to 10 kB": 0.9088,
+      "10 to 100 kB": 0.9199,
+      "100 kB to 1 MB": 0.6741,
+      "over 1 MB": 0.903
+    },
+    "4": {
+      "all": 0.9366,
+      "under 1 kB": 0.9558,
+      "1 to 10 kB": 0.9046,
+      "10 to 100 kB": 0.9039,
+      "100 kB to 1 MB": 0.9851,
+      "over 1 MB": 0.9607
+    },
     "5": {
-      "all": 0.9466,
-      "under 1 kB": 0.9669,
-      "1 to 10 kB": 0.9164,
-      "10 to 100 kB": 0.9019,
-      "100 kB to 1 MB": 0.9616,
-      "over 1 MB": 0.9155
+      "all": 0.9403,
+      "under 1 kB": 0.9573,
+      "1 to 10 kB": 0.9118,
+      "10 to 100 kB": 0.9063,
+      "100 kB to 1 MB": 0.991,
+      "over 1 MB": 0.9296
     },
     "6": {
-      "all": 0.9367,
-      "under 1 kB": 0.963,
-      "1 to 10 kB": 0.9073,
-      "10 to 100 kB": 0.8772,
-      "100 kB to 1 MB": 0.9376,
-      "over 1 MB": 0.9673
+      "all": 0.9301,
+      "under 1 kB": 0.9504,
+      "1 to 10 kB": 0.9023,
+      "10 to 100 kB": 0.8888,
+      "100 kB to 1 MB": 0.9787,
+      "over 1 MB": 0.9712
     },
     "7": {
-      "all": 0.9368,
-      "under 1 kB": 0.9561,
-      "1 to 10 kB": 0.8984,
-      "10 to 100 kB": 0.9228,
-      "100 kB to 1 MB": 0.9638,
+      "all": 0.9264,
+      "under 1 kB": 0.9405,
+      "1 to 10 kB": 0.8934,
+      "10 to 100 kB": 0.9245,
+      "100 kB to 1 MB": 0.989,
       "over 1 MB": 0.9598
     },
     "8": {
-      "all": 0.9384,
-      "under 1 kB": 0.9596,
-      "1 to 10 kB": 0.9075,
-      "10 to 100 kB": 0.8954,
-      "100 kB to 1 MB": 0.9578,
-      "over 1 MB": 0.9715
+      "all": 0.9305,
+      "under 1 kB": 0.9467,
+      "1 to 10 kB": 0.9027,
+      "10 to 100 kB": 0.9024,
+      "100 kB to 1 MB": 0.9829,
+      "over 1 MB": 0.9732
+    },
+    "9": {
+      "all": 0.9329,
+      "under 1 kB": 0.9414,
+      "1 to 10 kB": 0.9219,
+      "10 to 100 kB": 0.9098,
+      "100 kB to 1 MB": 0.9884,
+      "over 1 MB": 0.9309
     },
     "10": {
-      "all": 0.9335,
-      "under 1 kB": 0.9573,
-      "1 to 10 kB": 0.8986,
-      "10 to 100 kB": 0.8907,
-      "100 kB to 1 MB": 0.9774,
-      "over 1 MB": 0.957
+      "all": 0.9246,
+      "under 1 kB": 0.9426,
+      "1 to 10 kB": 0.8944,
+      "10 to 100 kB": 0.8981,
+      "100 kB to 1 MB": 0.9869,
+      "over 1 MB": 0.963
     },
     "11": {
-      "all": 0.9305,
-      "under 1 kB": 0.948,
-      "1 to 10 kB": 0.9023,
-      "10 to 100 kB": 0.8997,
-      "100 kB to 1 MB": 0.9405,
-      "over 1 MB": 0.8208
+      "all": 0.9186,
+      "under 1 kB": 0.9295,
+      "1 to 10 kB": 0.8961,
+      "10 to 100 kB": 0.9038,
+      "100 kB to 1 MB": 0.9855,
+      "over 1 MB": 0.8396
     },
     "12": {
-      "all": 0.937,
-      "under 1 kB": 0.9576,
-      "1 to 10 kB": 0.8991,
-      "10 to 100 kB": 0.9156,
-      "100 kB to 1 MB": 0.9693,
-      "over 1 MB": 0.9202
+      "all": 0.9282,
+      "under 1 kB": 0.9438,
+      "1 to 10 kB": 0.8947,
+      "10 to 100 kB": 0.9183,
+      "100 kB to 1 MB": 0.9921,
+      "over 1 MB": 0.9416
     },
     "13": {
-      "all": 0.9509,
-      "under 1 kB": 0.9597,
-      "1 to 10 kB": 0.9368,
+      "all": 0.9344,
+      "under 1 kB": 0.9478,
+      "1 to 10 kB": 0.8942,
       "10 to 100 kB": 0.9344,
-      "100 kB to 1 MB": 0.9111,
-      "over 1 MB": 0.9109
+      "100 kB to 1 MB": 0.9543,
+      "over 1 MB": 0.9263
     }
   },
   "rebuilding": {
-    "tcp_halves": 2086326,
-    "rebuilt": 1936651,
-    "real_bytes": 104776178537,
-    "rebuilt_bytes": 105048076164,
-    "total_error": 0.0026,
+    "tcp_halves": 7934524,
+    "rebuilt": 7009704,
+    "real_bytes": 439255096766,
+    "rebuilt_bytes": 438085400187,
+    "total_error": -0.00266,
     "by_real_size": {
       "any": {
-        "connections": 1692736,
+        "connections": 6090566,
         "median_error": 0.001,
-        "within_1pct": 0.8283,
-        "within_10pct": 0.8942
+        "within_1pct": 0.844,
+        "within_10pct": 0.9079
       },
       "1kB+": {
-        "connections": 725437,
-        "median_error": 0.0001412537544622754,
-        "within_1pct": 0.873,
-        "within_10pct": 0.931
+        "connections": 2742132,
+        "median_error": 0.00015848931924611142,
+        "within_1pct": 0.881,
+        "within_10pct": 0.9347
       },
       "10kB+": {
-        "connections": 234723,
+        "connections": 946946,
         "median_error": 3.9810717055349695e-05,
-        "within_1pct": 0.8826,
-        "within_10pct": 0.9542
+        "within_1pct": 0.8724,
+        "within_10pct": 0.9407
       },
       "100kB+": {
-        "connections": 34171,
-        "median_error": 1e-05,
-        "within_1pct": 0.7615,
-        "within_10pct": 0.9382
+        "connections": 145514,
+        "median_error": 5.623413251903491e-05,
+        "within_1pct": 0.6574,
+        "within_10pct": 0.8387
       }
     },
-    "round_trips": 672600,
-    "round_trips_within_10pct_or_5ms": 0.7873
+    "round_trips": 2555595,
+    "round_trips_within_10pct_or_5ms": 0.7579
   }
 }
