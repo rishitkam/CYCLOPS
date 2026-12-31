@@ -171,24 +171,16 @@ class HalfFlowReconstructor:
         """
         GHOSTFLOW core: estimate how many bytes the UNSEEN peer sent back.
 
-        The cumulative-ACK field in the direction we observe is a running receipt
-        for the peer's bytes, so ``ack_last - ack_first`` is a direct measurement
-        of the reverse volume over the observed window — no prior needed. Falls
-        back to a protocol/role prior only when ACK progression isn't visible
-        (we're watching the responder side, or UDP). Returns (bytes, method, rel_unc).
+        The cumulative-ACK field in the direction we observe is a running receipt for
+        the peer's bytes, so its progress measures the reverse volume directly. Falls
+        back to a protocol/role prior when no ACK progress is visible (UDP, or a flow
+        too short to show two ACKs). Returns (bytes, method, rel_unc).
         """
-        if flow.proto == "TCP" and flow.ack_first is not None and flow.ack_last is not None \
-                and flow.ack_samples >= 2:
-            # wrap-aware total: add 2^32 per counted 32-bit ACK wraparound.
-            est = float((flow.ack_last - flow.ack_first) + flow.ack_wraps * (1 << 32))
-            if est <= 0:
-                return None, "prior", 1.0
-            # delayed-ACK / Nagle coarsen the ACK cadence (~2*MSS steps) but not the
-            # cumulative total, so this stays an accurate lower bound; uncertainty
-            # shrinks with the number of ACK samples seen (and if the flow was cut
-            # before the final ACK, we bias low — hence the floor).
-            rel_unc = max(0.02, 1.0 / (flow.ack_samples ** 0.5))
-            return est, "ack-derivative", rel_unc
+        if flow.proto == "TCP" and flow.ack_samples >= 2 and flow.ack_progress > 0:
+            # Delayed ACKs coarsen the steps, not the total. If we lost sight of the flow
+            # before its last ACK we read low, hence the floor on the uncertainty.
+            return (float(flow.ack_progress), "ack-derivative",
+                    max(0.02, 1.0 / flow.ack_samples ** 0.5))
         return None, "prior", 1.0
 
     def return_posterior(self, flow: UniFlow, role: str) -> Tuple[float, Tuple[float, float], float]:

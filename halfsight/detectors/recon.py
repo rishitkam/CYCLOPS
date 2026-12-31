@@ -152,15 +152,13 @@ class ReconExfilDetector:
     # ---- data exfiltration -------------------------------------------------
     def _return_bytes(self, f: UniFlow) -> Optional[Tuple[float, str, float]]:
         """Measured return volume, or None when the ACKs give no evidence."""
-        if f.proto != "TCP" or f.ack_samples < 3 or f.ack_first is None:
+        if f.proto != "TCP" or f.ack_samples < 3:
             return None
         est, method, unc = self.hf.reconstruct_reverse_bytes(f)
         if method == "ack-derivative" and est is not None:
             return est, method, unc
-        if f.ack_first == f.ack_last and f.ack_wraps == 0:
-            # ACKs present but frozen: the peer sent nothing. A measured zero.
-            return 0.0, "ack-frozen", max(0.02, f.ack_samples ** -0.5)
-        return None
+        # ACKs present but frozen: the peer sent nothing. A measured zero.
+        return 0.0, "ack-frozen", max(0.02, f.ack_samples ** -0.5)
 
     def _exfil(self, flows: List[UniFlow]) -> List[ReconResult]:
         pairs: Dict[Tuple[str, str], list] = defaultdict(list)

@@ -45,9 +45,24 @@ def test_reconstruct_across_ack_wrap():
         ack = (isn + 1 + int(true_rev * k / (n - 1))) & 0xFFFFFFFF
         f.update(_tcp(1000 + k * 0.05, ack=ack))
     est, method, _ = hf.reconstruct_reverse_bytes(f)
-    assert f.ack_wraps == 1
     assert method == "ack-derivative"
     assert abs(est - true_rev) < 2       # exact modulo integer rounding
+
+
+def test_reused_ports_do_not_invent_gigabytes():
+    """Found on CTU-13: a reused port restarts at a random number, and reading that jump
+    as a receipt made 4.3 GB of replies look like 21.6 GB."""
+    f = UniFlow("10.0.0.1", "1.2.3.4", 5555, 443, "TCP")
+    for k in range(5):
+        f.update(_tcp(1000 + k, ack=1_000 + k * 1000))
+    f.update(_tcp(1010, flags=FLAG_SYN, length=0))
+    for k in range(5):
+        f.update(_tcp(1011 + k, ack=1_900_000_000 + k * 1000))
+    assert hf.reconstruct_reverse_bytes(f)[0] == 8000
+    g = UniFlow("10.0.0.1", "1.2.3.4", 5555, 443, "TCP")       # same, but we missed the SYN
+    for a in (1000, 2000, 1_900_000_000, 1_900_001_000):
+        g.update(_tcp(1000, ack=a))
+    assert hf.reconstruct_reverse_bytes(g)[0] == 2000
 
 
 def test_ts_clock_recovery_and_wrap_paws():

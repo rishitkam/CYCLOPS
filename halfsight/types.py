@@ -45,6 +45,7 @@ FLAG_ACK = 0x10
 
 
 MAX_FLOW_DIGESTS = 64   # raw-packet hashes kept per flow (evidence, not storage)
+MAX_ACK_STEP = 1 << 24  # no single ACK covers more than this; a bigger step is a new connection
 MAX_SEQ_TRACK = 128     # recent TCP segments remembered per flow for retransmit detection
 
 
@@ -66,6 +67,7 @@ class UniFlow:
     start_ts: float = 0.0
     last_ts: float = 0.0
     packets: int = 0
+    data_packets: int = 0       # packets that carried payload
     bytes: int = 0
 
     # flag counters (observed direction only)
@@ -94,13 +96,11 @@ class UniFlow:
     # sha256 of the first raw packets of this flow, for the evidence ledger
     pkt_digests: List[str] = field(default_factory=list, repr=False)
 
-    # cumulative-ACK progression — GHOSTFLOW reconstructs the UNSEEN peer's byte
-    # volume from these: each ACK is a receipt for bytes the peer sent back.
-    # ack_wraps counts 32-bit sequence-number wraparounds so long/high-volume
-    # flows reconstruct correctly (RFC 1982 serial arithmetic).
-    ack_first: Optional[int] = None
+    # GHOSTFLOW reads the unseen side's volume off our ACK numbers: each ACK is a
+    # receipt. A reused port starts again at a random number, so receipts are added up
+    # one connection at a time and never across the jump between two of them.
+    ack_progress: int = 0
     ack_last: Optional[int] = None
-    ack_wraps: int = 0
     ack_samples: int = 0
 
     # application observations
@@ -135,6 +135,7 @@ class UniFlow:
         if p.digest and len(self.pkt_digests) < MAX_FLOW_DIGESTS:
             self.pkt_digests.append(p.digest)
         self.bytes += p.length
+        self.data_packets += p.length > 0
         self.arrival_ts.append(p.ts)
         self.payload_sizes.append(p.length)
 
@@ -156,20 +157,7 @@ class UniFlow:
                 self.tsval_samples.append((p.ts, p.tcp_tsval))
             if p.tcp_tsecr is not None and p.tcp_tsecr != 0:
                 self.tsecr_samples.append((p.ts, p.tcp_tsecr))
-            # track cumulative-ACK progression with RFC 1982 serial arithmetic so a
-            # 32-bit wrap (crossing 2^32 on a long/high-volume flow) is counted, not
-            # mistaken for a huge backwards jump. Old/reordered ACKs are ignored.
-            if p.tcp_ack is not None and (f & FLAG_ACK):
-                a = p.tcp_ack & 0xFFFFFFFF
-                if self.ack_first is None:
-                    self.ack_first = self.ack_last = a
-                else:
-                    ahead = ((a - self.ack_last) & 0xFFFFFFFF)
-                    if 0 < ahead < 0x80000000:          # `a` is serially after ack_last
-                        if a < self.ack_last:            # numeric drop but serial advance => wrapped
-                            self.ack_wraps += 1
-                        self.ack_last = a
-                self.ack_samples += 1
+            self._track_acks(p)
             self._track_round_trip(p)
 
         if p.http_partial:
@@ -179,6 +167,21 @@ class UniFlow:
             self.dns_qtypes.append(p.dns_qtype or "A")
         if p.sni:
             self.sni_names.append(p.sni)
+
+    def _track_acks(self, p: Packet) -> None:
+        if p.tcp_flags & FLAG_SYN:
+            self.ack_last = None                    # a new connection on the same ports
+        if p.tcp_ack is None or not p.tcp_flags & FLAG_ACK:
+            return
+        a = p.tcp_ack & 0xFFFFFFFF
+        self.ack_samples += 1
+        ahead = 0 if self.ack_last is None else (a - self.ack_last) & 0xFFFFFFFF    # RFC 1982
+        if self.ack_last is None or MAX_ACK_STEP <= ahead <= 0x100000000 - MAX_ACK_STEP:
+            self.ack_last = a                       # start counting from here
+        elif ahead < MAX_ACK_STEP:
+            self.ack_progress += ahead
+            self.ack_last = a
+        # else: an old or reordered ACK, already counted
 
     def _track_round_trip(self, p: Packet) -> None:
         """Collect the two RTT tells that are visible from a single direction."""
