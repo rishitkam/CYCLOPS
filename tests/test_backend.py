@@ -291,7 +291,7 @@ def test_results_page_shows_only_measured_numbers(state, monkeypatch):
         assert c.get("/results.js").headers["cache-control"] == "no-cache"
     sealed = d["families"]["sealed"]
     assert sealed["raised_loudly"] <= sealed["noticed_at_all"] <= sealed["families"]
-    assert all(x["seen_only"] <= 1 for x in d["ranking"]["days"]) and d["price"] and d["names"]["browsing"]
+    assert all(x["together"] <= 1 for x in d["ranking"]["days"]) and d["ranking"]["average"] and d["price"] and d["names"]["browsing"]
 
 
 def test_marking_something_expected_is_itself_evidence(state):

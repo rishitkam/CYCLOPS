@@ -12,8 +12,8 @@ from typing import Any
 
 RESULTS = Path(os.getenv("CYCLOPS_RESULTS", str(Path(__file__).resolve().parents[2] / "eval" / "results")))
 
-# CTU-13 days we looked at while building. The rest were scored without a peek.
-STUDIED = {5: "tuned on", 7: "tuned on", 11: "tuned on", 8: "looked at", 10: "looked at", 12: "looked at"}
+# CTU-13 days we learned something from while building. 1, 2, 3 and 9 were opened once, at the end.
+STUDIED = {5: "tuned on", 7: "tuned on", 11: "tuned on"} | dict.fromkeys((4, 6, 8, 10, 12, 13), "looked at")
 
 
 def _load(name: str) -> dict | None:
@@ -54,11 +54,19 @@ def _rebuilt(d: dict) -> dict[str, Any]:
 
 
 def _ranking(d: dict) -> dict[str, Any]:
-    one, both = d["plain"]["places"], d["plain+rebuilt"]["places"]
+    one, both, order = d["plain"]["places"], d["plain+rebuilt"]["places"], d["rules"]["top_share"]
+    kinds = {s: STUDIED.get(int(s), "untouched") for s in both}
+    def mean(v, kind):
+        days = [v[s] for s in both if kinds[s] == kind]
+        return round(sum(days) / len(days), 4)
+    seen = {s: x["top_share"] for s, x in one.items()}
     return {"infected_windows": d["archive"]["infected_windows"], "families": d["archive"]["families"], "lab_check": d.get("lab_check"),
+            "average": {kind: {"seen_only": mean(seen, kind), "model": mean(order["model"], kind),
+                               "unanswered": mean(order["unanswered"], kind), "together": mean(order["together"], kind)}
+                        for kind in sorted(set(kinds.values()))},
             "days": [{"scenario": int(s), "family": both[s]["family"], "machines": both[s]["others"] + both[s]["infected"],
-                      "used": "tuned on" if int(s) in d["tuned_on"] else "untouched",
-                      "seen_only": one[s]["top_share"], "with_rebuilt": both[s]["top_share"]} for s in both]}
+                      "infected": both[s]["infected"], "used": kinds[s], "seen_only": seen[s], "model": order["model"][s],
+                      "unanswered": order["unanswered"][s], "together": order["together"][s]} for s in both]}
 
 
 def summary() -> dict[str, Any]:

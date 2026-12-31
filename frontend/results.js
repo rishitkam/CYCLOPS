@@ -53,17 +53,20 @@ function rebuilt(r) {
     table("Did the hidden side land inside the range we gave?", ["What they sent", "Connections", "Inside the range", "Worst day"], r.sizes.map(x => h("tr", {},
       h("th", { scope: "row" }, x.size), cell("Connections", "n", num(x.connections)),
       cell("Inside the range", "n", share(x.inside), bar(x.inside, "built")), cell("Worst day", "n", share(x.worst_day))))),
-    h("p", { class: "note" }, `Half of all connections above 10 kB are off by less than ${under(r.median_error["10kB+"])}. The total is ${share(Math.abs(r.total_error))} ${r.total_error > 0 ? "over" : "under"} the recording, mostly because the recorder itself dropped packets that our numbers still count.`));
+    h("p", { class: "note" }, `Half of all connections above 10 kB are off by less than ${under(r.median_error["10kB+"])}. The total is ${share(Math.abs(r.total_error))} ${r.total_error > 0 ? "over" : "under"} the recording. Some connections come out high and some low, so the total looks better than any single one. The recorder also dropped packets that our numbers still count.`),
+    r.sizes.some(x => x.worst_day < .8) && h("p", { class: "note" }, "The worst day has one cause. A machine outside was guessing remote desktop passwords all over the campus and hung up in the middle of every answer. The end of each answer was sent but never received, and we can only count what was received."));
 }
 
 function ranking(r) {
-  const row = (label, x, kind) => h("div", { class: "line" }, h("div", { class: "pair" }, h("span", {}, label), h("span", {}, `top ${share(x)}`)), bar(x, kind));
+  const top = x => x < 0.001 ? "first" : share(x), cols = { seen_only: "Model, seen side only", model: "Model", unanswered: "Never answered", together: "Both, as shipped" };
+  const fresh = r.average.untouched, days = [...r.days].sort((a, b) => (a.used !== "untouched") - (b.used !== "untouched") || a.scenario - b.scenario);
   const lab = r.lab_check;
   return h("section", {}, h("h2", {}, "Which machine to open first"),
-    h("p", { class: "note" }, `A model trained on ${num(r.infected_windows)} five-minute windows from ${r.families} malware families puts every machine in order. Shorter is better: it is how far down the list you read before the infected one. The malware in each test was kept out of training.`),
-    h("p", { class: "key" }, h("span", { class: "swatch seen" }), "only what we saw ", h("span", { class: "swatch built" }), "with the hidden half worked out"),
-    h("div", { class: "two" }, r.days.map(d => h("div", {}, h("h3", {}, `${d.family}, ${num(d.machines)} machines`), h("p", { class: "why" }, `day ${d.scenario}, ${d.used}`),
-      row("Seen", d.seen_only, "seen"), row("Seen and rebuilt", d.with_rebuilt, "built")))),
+    fresh && h("div", { class: "figures" }, h("div", {}, h("strong", {}, `top ${share(fresh.together)}`), h("span", {}, "of the list is where the infected machine lands, on campus days we had never opened"))),
+    h("p", { class: "note" }, `Two things decide the order. One is a model trained on ${num(r.infected_windows)} five-minute windows from ${r.families} malware families, never on the family it is tested on. The other is plain: how many machines never answered. That one finds anything that scans or sends spam, and is useless against a machine that floods one victim. The untouched days all had scanners or spammers on them, so there the plain count alone would have done just as well. The numbers say how far down the list you read before the infected one.`),
+    table("How far down the list the infected machine is", ["Malware", "Machines", ...Object.values(cols)], days.map(d => h("tr", {},
+      h("th", { scope: "row" }, d.family, h("div", { class: "why" }, `day ${d.scenario}, ${d.used}`)), cell("Machines", "n", num(d.machines)),
+      Object.entries(cols).map(([k, label]) => cell(label, "n", top(d[k])))))),
     h("p", { class: "note" }, "It is a reading order and not an alarm. At a false alarm rate anyone could live with, the model alone convicts nobody."),
     lab && h("p", { class: "note" }, `A number we could have shown you: put a machine from the malware archive next to a campus machine, and the model picks the infected one ${pct(lab.infected_lab_vs_campus)} of the time. But it picks a healthy lab machine ${pct(lab.clean_lab_vs_campus)} of the time too, so it is mostly recognising a lab. Sick against healthy inside the lab, it is right ${pct(lab.infected_lab_vs_clean_lab)} of the time. The bars above compare machines on one campus on one day.`));
 }
