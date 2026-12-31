@@ -18,6 +18,8 @@ and what we would do next.
 - **UDP beacons that keep one socket open** are only noticed on TCP.
 - **Anything encrypted harder.** QUIC and DNS over HTTPS hide what several detectors need.
   The blind-spot meter says so on screen, but it cannot give the data back.
+- **BitTorrent most likely gets taken for a sweep.** Port 6881 is 8 of the 24 loud alerts on unmarked
+  campus machines. Found when we opened the last four days, so it stays in that score.
 - **An internal vulnerability scanner or a backup will be noticed.** That is what "Mark as
   expected" is for.
 - **The seal proves nobody edited the record afterwards.** It cannot prove the sensor was
@@ -25,6 +27,8 @@ and what we would do next.
 
 ## Next
 
-1. Remember odd names across windows, the way calls on a clock already are.
-2. Run Suricata in its one-sided mode on the same captures and publish both columns.
-3. A week on a real network that somebody is responsible for.
+1. Tell BitTorrent from a scan: its peers answer on many other ports. Then score it on a
+   network we have not seen.
+2. Remember odd names across windows, the way calls on a clock already are.
+3. Run Suricata in its one-sided mode on the same captures and publish both columns.
+4. A week on a real network that somebody is responsible for.

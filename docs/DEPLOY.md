@@ -66,8 +66,9 @@ Alerts, evidence and the signing key live in the `cyclops-data` volume.
 
 ## Living with it
 
-- **Start with "Needs a look".** Those are sealed alerts. On a real campus that was 0 to 3 an
-  hour that had nothing to do with the infection. See Field results in the console.
+- **Start with "Needs a look".** Those are sealed alerts. On a real campus of a few
+  hundred machines, 24 in 111 hours had nothing to do with the infection. See Field results
+  in the console.
 - **Then "Look here first".** It ranks your machines by how infected they act. It is a
   reading order. Being first on it is not evidence.
 - **"That is normal here"** takes one click and a reason. The rule covers that one finding
