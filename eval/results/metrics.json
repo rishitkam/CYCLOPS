@@ -2,8 +2,8 @@
   "meta": {
     "trials_per_class": 30,
     "benign_trials": 30,
-    "generated": "2026-12-31T14:36:11",
-    "duration_s": 1.9
+    "generated": "2026-12-31T17:24:23",
+    "duration_s": 4.7
   },
   "detection": {
     "per_class_recall": {
@@ -272,8 +272,8 @@
     "n40_jitter40pct": {
       "n_beacons": 40,
       "jitter": 0.4,
-      "detection_rate": 0.0,
-      "median_period_error": null
+      "detection_rate": 0.05,
+      "median_period_error": 0.0106
     }
   },
   "spoof_vs_flashcrowd": {
