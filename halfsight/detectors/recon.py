@@ -25,6 +25,15 @@ from .floods import _AMPLIFIER_PORTS
 _TRACEROUTE_PORTS = range(33434, 33535)   # classic UDP traceroute walks these
 
 
+SERVICES = {21: "FTP", 22: "SSH", 23: "Telnet", 25: "mail", 80: "web", 139: "Windows sharing", 443: "web",
+            445: "Windows sharing", 1433: "SQL Server", 3306: "MySQL", 3389: "remote desktop", 5900: "VNC",
+            6379: "Redis"}
+
+
+def _spell(s: float) -> str:
+    return f"{s:.0f} s" if s < 120 else f"{s / 60:.0f} min" if s < 7200 else f"{s / 3600:.1f} h"
+
+
 @dataclass
 class ReconResult:
     threat: str                 # 'port_scan' | 'data_exfiltration'
@@ -130,17 +139,21 @@ class ReconExfilDetector:
         dur = max(f.last_ts for f in fl) - min(f.start_ts for f in fl)
         breadth = max(len(ports) / self.min_ports, len(hosts) / self.min_hosts)
         score = min(1.0, 0.6 + 0.1 * breadth) * ratio
+        some = ", ".join(f"{p} ({SERVICES[p]})" if p in SERVICES else str(p) for p in sorted(ports)[:5])
         what = {"vertical": f"{len(ports)} {proto} ports on {dst}",
-                "horizontal": f"{proto} port(s) {', '.join(map(str, sorted(ports)[:5]))} on {len(hosts)} hosts",
-                "block": f"{len(ports)} {proto} ports across {len(hosts)} hosts"}[kind]
+                "horizontal": f"{len(hosts)} machines on {proto} port{'s' * (len(ports) > 1)} {some}",
+                "block": f"{len(ports)} {proto} ports across {len(hosts)} machines"}[kind]
+        note = "empty probe-like flows only; replies are not visible on a one-way tap"
+        if kind == "horizontal" and ports == {25}:
+            note += ". Knocking on many mail servers is what a machine does when it sends spam"
         return ReconResult(
-            "port_scan", src, dst, f"{src}->{dst}", f"{src} probed {what} in {dur:.0f}s",
+            "port_scan", src, dst, f"{src}->{dst}", f"{src} tried {what} in {_spell(dur)}",
             round(score, 4), round(score * 0.95, 4),
             {"scan_type": kind, "proto": proto, "distinct_ports": len(ports),
              "distinct_hosts": len(hosts), "probe_flows": len(fl),
              "probe_ratio": round(ratio, 3), "sample_ports": sorted(ports)[:10],
              "duration_s": round(dur, 2), "rate": round(len(fl) / max(1.0, dur), 2),
-             "note": "empty probe-like flows only; replies are not visible on a one-way tap"},
+             "note": note},
             fl[0])
 
     # ---- something else on the DNS port --------------------------------------
