@@ -2,6 +2,7 @@
 
     python3 datasets/fetch_ctu13.py
     python3 -m eval.field_test               # every scenario on disk
+    python3 -m eval.field_test 4 --add       # one more, filed with the rest
 
 Runs the same Analyzer that live capture uses over CTU-13, keeping only the packets that
 leave the university, as a one-way tap would. Counts what an analyst would see: alerts on
@@ -82,6 +83,7 @@ def main() -> None:
     ap.add_argument("--jobs", type=int, default=5)
     ap.add_argument("--window", type=float, default=300.0)
     ap.add_argument("--show", action="store_true", help="print every alert")
+    ap.add_argument("--add", action="store_true", help="file these scenarios with the saved results")
     a = ap.parse_args()
     todo = a.scenarios or [s for s in FAMILY if (DATA / f"S{s}.truncated.pcap.bz2").exists()]
     with cf.ProcessPoolExecutor(a.jobs) as pool:
@@ -95,7 +97,11 @@ def main() -> None:
         if a.show:
             for x in sorted(r["alerts"], key=lambda x: (x["group"] != "infected", -x["confidence"])):
                 print(f"      {x['group']:10} {x['severity']:8} {x['confidence']:.2f} {x['threat']:18} {x['title'][:100]}")
-    if not a.scenarios:
+    if a.add:
+        saved = json.loads(OUT.read_text())
+        assert saved["window_s"] == a.window, "the saved results used another window"
+        rows = sorted(rows + [r for r in saved["scenarios"] if r["scenario"] not in todo], key=lambda r: r["scenario"])
+    if a.add or not a.scenarios:
         OUT.write_text(json.dumps({"window_s": a.window, "home": HOME, "scenarios": rows}, indent=1))
         print(f"wrote {OUT}")
 
