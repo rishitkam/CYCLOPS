@@ -206,8 +206,9 @@ class ReconExfilDetector:
             if ratio < self.exfil_min_ratio:
                 continue
             unc = sum(f.bytes * m[2] for f, m in items) / sent
-            # 5 MB out is also a holiday photo; 500 MB out in one window is not
-            score = min(1.0, 0.45 + 0.2 * math.log10(sent / self.exfil_min_bytes)
+            # An upload proves an upload. 30 MB is somebody's holiday photos and stays a note;
+            # it takes about 160 MB to one place in one window to interrupt anyone.
+            score = min(1.0, 0.45 + 0.1 * math.log10(sent / self.exfil_min_bytes)
                         + 0.1 * min(1.0, ratio / (10 * self.exfil_min_ratio)))
             dur = max(f.last_ts for f, _ in items) - min(f.start_ts for f, _ in items)
             out.append(ReconResult(

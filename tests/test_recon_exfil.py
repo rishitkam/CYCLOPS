@@ -64,6 +64,13 @@ def test_exfil(step, method):
     assert r.evidence["reconstructed_return_bytes"] == step * 5999
 
 
+def test_photos_are_a_note_and_a_disk_image_is_an_alarm():
+    def conf(mb):
+        big = [Packet(i * .01, SCANNER, EXT, 50000, 443, "TCP", 60000, tcp_flags=FLAG_ACK, tcp_ack=1000) for i in range(int(mb * 1e6 / 60000))]
+        return _run(big)[0].confidence
+    assert 0.5 <= conf(30) < 0.7 <= conf(400)
+
+
 @pytest.mark.parametrize("pkts", [
     _upload(1400), _upload(0, dst="10.9.9.9"), _upload(0, src="203.0.113.7"),
     _upload(0, proto="UDP"), _upload(0, n=1000)],
