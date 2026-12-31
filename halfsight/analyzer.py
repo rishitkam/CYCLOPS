@@ -24,6 +24,7 @@ from .types import Alert, Packet, UniFlow
 MAX_SERIES = 256            # events remembered per channel
 TAP_GAP_S = 5.0             # silence that separates two bursts on an open connection
 OPEN_LINE_S = 1800.0        # a connection this old is judged by what happens inside it
+RECORD_GAP_S = 60.0         # UDP has no goodbye: this much silence ends a conversation
 _RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
 
@@ -125,6 +126,7 @@ class Analyzer:
         self._start = 0.0                       # of the current window
         self._next_peek = 0.0
         self._previous: Set[Tuple] = set()      # connections alive in the last window
+        self._ends: Dict[Tuple, float] = {}     # when each exported connection was last heard
         self._raised: Dict[Tuple[str, str], Tuple[float, int]] = {}
 
     # ---- traffic in --------------------------------------------------------
@@ -193,7 +195,7 @@ class Analyzer:
                 if c.events >= c.next_look:
                     ready_lines.append(c)
             key = (f.src_ip, f.dst_ip, f.src_port, f.dst_port, f.proto)
-            if key in self._previous and not f.syn:
+            if self._continues(f, key):
                 continue        # the same connection cut by the window edge, not a new call
             c = self.channels.add(f)
             if c.events >= c.next_look:
@@ -209,6 +211,21 @@ class Analyzer:
             self.triage.add_window(flows, now)
         if self.on_window:
             self.on_window(flows, now)
+
+    def _continues(self, f: UniFlow, key: Tuple) -> bool:
+        """Is this the rest of a connection we already counted?
+
+        Routers cut a long connection into a record every 1 to 30 minutes (the active
+        timeout). Counted as calls, every VPN would be a beacon with a perfect clock."""
+        if not f.from_record:
+            return key in self._previous and not f.syn
+        last = self._ends.pop(key, None)
+        if len(self._ends) >= self.max_flows:
+            self._ends.pop(next(iter(self._ends)))          # least recently heard
+        self._ends[key] = f.last_ts
+        if last is None or f.syn:
+            return False
+        return f.proto == "TCP" or f.start_ts - last <= RECORD_GAP_S
 
     def _look(self, c: _Channel, now: float, line: bool = False) -> Optional[Alert]:
         f = c.flow

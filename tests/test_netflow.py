@@ -3,9 +3,12 @@ import random
 import socket
 import struct
 
+import pytest
+
 from eval import labeled as L
 from halfsight import FlowTable, Pipeline
-from halfsight.netflow import MAX_TEMPLATES, FlowDecoder, export_v5
+from halfsight.analyzer import Analyzer
+from halfsight.netflow import MAX_TEMPLATES, FlowDecoder, export_v5, make_flow
 from halfsight.pcap import _build_frame
 from halfsight.types import FLAG_ACK, FLAG_PSH, FLAG_SYN, Packet
 
@@ -120,3 +123,37 @@ def test_template_memory_is_bounded():
     for i in range(MAX_TEMPLATES + 500):
         d.feed(ipfix([(2, template(256, [(8, 4)]))], domain=i), "evil")
     assert len(d._templates) == MAX_TEMPLATES
+
+
+def _through_a_router(records, window_s):
+    """Records from one machine, with a neighbour browsing so the clock keeps moving."""
+    alerts, rng = [], random.Random(3)
+    an = Analyzer(window_s=window_s, on_alerts=lambda found, now: alerts.extend(found))
+    other = 1e6
+    for f, sent in records:
+        while other < sent:
+            an.add_flow(make_flow("10.0.0.20", f"93.184.{rng.randint(1, 250)}.7", rng.randint(2000, 60000), 443,
+                                  6, 9, rng.randint(2000, 9000), other, other + 1, 0x1B), other + 1)
+            other += rng.expovariate(1 / 40)
+        an.add_flow(f, sent)
+    an.finish()
+    return [a for a in alerts if a.flow_key.startswith("10.0.0.5->")]
+
+
+@pytest.mark.parametrize("cut", [60, 300, 1800])
+@pytest.mark.parametrize("proto", [6, 17])
+def test_a_long_connection_cut_up_by_the_router_is_not_a_beacon(cut, proto):
+    rows, t = [], 1e6
+    for i in range(40):
+        flags = (0x02 if i == 0 else 0) | 0x18 if proto == 6 else 0
+        rows.append((make_flow("10.0.0.5", "185.220.7.9", 50123, 443, proto, 40, 40 * 92, t, t + cut - 1, flags), t + cut))
+        t += cut + 0.2
+    assert _through_a_router(rows, 60) == [] and _through_a_router(rows, 300) == []
+
+
+@pytest.mark.parametrize("proto", [6, 17])
+def test_new_calls_on_a_clock_still_count_in_flow_records(proto):
+    flags = 0x1B if proto == 6 else 0
+    rows = [(make_flow("10.0.0.5", "185.220.7.9", 40000 + i, 443, proto, 6, 900, 1e6 + 60 * i, 1e6 + 60 * i + 0.4, flags),
+             1e6 + 60 * i + 1) for i in range(100)]
+    assert [a.threat for a in _through_a_router(rows, 300)] == ["c2_beaconing"]
