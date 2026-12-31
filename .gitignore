@@ -29,3 +29,8 @@ datasets/*
 var/
 *.pem
 *.key
+
+# what python -m build leaves behind
+/dist/
+/build/
+*.egg-info/
