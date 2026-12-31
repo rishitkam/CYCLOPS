@@ -39,6 +39,7 @@ class Packet:
     digest: Optional[str] = None  # sha256 of the captured IP packet (set by the pcap reader)
     hello: Optional["Hello"] = None         # parsed TLS hello, on the packet that completes it
     payload: Optional[bytes] = field(default=None, repr=False)  # decoder scratch, cleared at once
+    sampled: int = 1                        # stands for this many packets (sFlow 1-in-N)
 
 
 # TCP flag bits
@@ -98,6 +99,9 @@ class UniFlow:
     _syn_ts: Optional[float] = field(default=None, repr=False)
     _seq_seen: dict = field(default_factory=dict, repr=False)   # seq -> first-sent ts
 
+    from_record: bool = False       # built from a NetFlow/IPFIX summary, not from packets
+    sampling: int = 1               # largest 1-in-N rate seen; >1 means counts are estimates
+
     # sha256 of the first raw packets of this flow, for the evidence ledger
     pkt_digests: List[str] = field(default_factory=list, repr=False)
 
@@ -137,28 +141,30 @@ class UniFlow:
         # min/max, not first/last: taps with several queues deliver slightly out of order
         self.start_ts = p.ts if self.packets == 0 else min(self.start_ts, p.ts)
         self.last_ts = p.ts if self.packets == 0 else max(self.last_ts, p.ts)
-        self.packets += 1
+        k = p.sampled
+        self.sampling = max(self.sampling, k)
+        self.packets += k
         if p.digest and len(self.pkt_digests) < MAX_FLOW_DIGESTS:
             self.pkt_digests.append(p.digest)
-        self.bytes += p.length
-        self.data_packets += p.length > 0
+        self.bytes += p.length * k
+        self.data_packets += k * (p.length > 0)
         self.arrival_ts.append(p.ts)
         self.payload_sizes.append(p.length)
 
         if p.proto == "TCP":
             f = p.tcp_flags
             if f & FLAG_SYN and f & FLAG_ACK:
-                self.synack += 1
+                self.synack += k
             elif f & FLAG_SYN:
-                self.syn += 1
+                self.syn += k
             if f & FLAG_FIN:
-                self.fin += 1
+                self.fin += k
             if f & FLAG_RST:
-                self.rst += 1
+                self.rst += k
             if f & FLAG_ACK:
-                self.ack += 1
+                self.ack += k
             if f & FLAG_PSH:
-                self.psh += 1
+                self.psh += k
             if p.tcp_tsval is not None:
                 self.tsval_samples.append((p.ts, p.tcp_tsval))
             if p.tcp_tsecr is not None and p.tcp_tsecr != 0:
