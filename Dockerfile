@@ -5,6 +5,9 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     CYCLOPS_MAX_UPLOAD_BYTES=1073741824
 
+LABEL org.opencontainers.image.source="https://github.com/rishitkam/CYCLOPS" \
+      org.opencontainers.image.description="Finds attacks on a network when you can only see one direction of the traffic"
+
 WORKDIR /app
 COPY requirements.txt ./
 COPY halfsight/ ./halfsight/

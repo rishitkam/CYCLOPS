@@ -1,0 +1,41 @@
+name: Package
+
+# Builds the container, opens the console inside it, and only then publishes it to
+# ghcr.io. Runs on a version tag, or by hand from the Actions tab.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/rishitkam/cyclops
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          docker build -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
+
+      - name: Try it before anyone else does
+        run: |
+          docker run -d --name try -p 8044:8000 "$IMAGE:$VERSION"
+          curl -sf --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null localhost:8044/
+          curl -sf localhost:8044/api/results | grep -q campus
+          curl -sf -X POST localhost:8044/api/samples/campus-one-infected.pcap/analyze
+          for i in $(seq 90); do curl -sf localhost:8044/api/alerts | grep -q "10.32.87.98 tried 236 machines" && exit 0; sleep 1; done
+          docker logs try; exit 1
+
+      - name: Publish
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"
