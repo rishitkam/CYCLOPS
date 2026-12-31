@@ -2,8 +2,8 @@
   "meta": {
     "trials_per_class": 30,
     "benign_trials": 30,
-    "generated": "2026-12-26T11:52:38",
-    "duration_s": 5.0
+    "generated": "2026-12-31T14:36:11",
+    "duration_s": 1.9
   },
   "detection": {
     "per_class_recall": {

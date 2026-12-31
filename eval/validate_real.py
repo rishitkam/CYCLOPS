@@ -38,12 +38,13 @@ CASES = [
      "ggyggy666/DNS-Tunnel-Datasets", "real dnscat2 DNS tunnel (C2)"),
     ("http_slowloris.pcap", {"slowloris"},
      "abastin99/PCAP_files", "real Slowloris slow-HTTP"),
-    ("cobaltstrike-hancitor.pcap", {"c2_beaconing", "dga_domain"},
-     "malware-traffic-analysis.net", "real Cobalt Strike C2 beacon + DGA"),
+    ("cobaltstrike-hancitor.pcap", {"c2_beaconing", "encrypted_c2"},
+     "malware-traffic-analysis.net", "real Hancitor + Cobalt Strike, beacon and TLS C2"),
 ]
 
 # (threat, host) pairs that must be named in an alert for the capture to count
-MUST_NAME = {"cobaltstrike-hancitor.pcap": [("c2_beaconing", "95.47.161.162")]}
+MUST_NAME = {"cobaltstrike-hancitor.pcap": [("c2_beaconing", "95.47.161.162"),
+                                           ("encrypted_c2", "103.207.42.11")]}
 
 
 def main():
@@ -60,9 +61,9 @@ def main():
         n_present += 1
         r = run(path, window_s=max(60.0, 0))
         detected = {a.threat for a in r["alerts"]}
-        # every expected threat must show up, and the known C2 channel by name: "any
-        # one of them" once hid a lost beacon behind the DGA hits next to it
-        hit = expected <= detected and all(
+        # Exactly the expected threats, and the known C2 channels by name. Extra alerts
+        # fail too: this capture once "proved" DGA detection with Chrome's startup probes.
+        hit = expected == detected and all(
             any(a.threat == t and h in a.flow_key for a in r["alerts"]) for t, h in MUST_NAME.get(fname, ()))
         n_pass += hit
         top = max(r["alerts"], key=lambda a: a.confidence, default=None)
@@ -77,7 +78,7 @@ def main():
                      "source": source, "note": note,
                      "top": (top.to_record() if top else None)})
     print("-" * 82)
-    print(f"  REAL-DATA VALIDATION: {n_pass}/{n_present} captures detected "
+    print(f"  REAL-DATA VALIDATION: {n_pass}/{n_present} captures, right threat and nothing else "
           f"({len(CASES)} threat cases across all classes in PS 26145)")
     print("=" * 82)
     os.makedirs(OUT, exist_ok=True)

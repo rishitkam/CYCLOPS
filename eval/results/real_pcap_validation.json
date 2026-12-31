@@ -44,7 +44,7 @@
         "reflection_amplification"
       ],
       "pass": true,
-      "packets": 7843,
+      "packets": 7996,
       "span_s": 0.15,
       "source": "StopDDoS/packet-captures",
       "note": "real TCP SYN-ACK reflection",
@@ -107,7 +107,7 @@
         "reflection_amplification"
       ],
       "pass": true,
-      "packets": 11833,
+      "packets": 11998,
       "span_s": 0.57,
       "source": "StopDDoS/packet-captures",
       "note": "real DNS ANY amplification",
@@ -229,42 +229,37 @@
       "file": "cobaltstrike-hancitor.pcap",
       "expected": [
         "c2_beaconing",
-        "dga_domain"
+        "encrypted_c2"
       ],
       "detected": [
         "c2_beaconing",
-        "dga_domain",
-        "slowloris"
+        "encrypted_c2"
       ],
       "pass": true,
-      "packets": 14940,
+      "packets": 14941,
       "span_s": 1160.74,
       "source": "malware-traffic-analysis.net",
-      "note": "real Cobalt Strike C2 beacon + DGA",
+      "note": "real Hancitor + Cobalt Strike, beacon and TLS C2",
       "top": {
         "ts": 1620944097.979298,
-        "detector": "dga",
-        "threat": "dga_domain",
+        "detector": "beaconing",
+        "threat": "c2_beaconing",
         "severity": "critical",
-        "confidence": 1.0,
-        "flow_key": "10.0.0.101:51077->10.0.0.2:53/UDP",
-        "title": "DGA domain observed: jbqpsxvqbjzy.localdomain (arithmetic/hash)",
+        "confidence": 0.9987,
+        "flow_key": "10.0.0.101->95.47.161.162",
+        "title": "C2 beacon 10.0.0.101 -> 95.47.161.162 every ~120.547s (jitter 0.0%)",
         "evidence": {
-          "label": "jbqpsxvqbjzy",
-          "length": 12,
-          "entropy": 3.085,
-          "digit_ratio": 0.0,
-          "vowel_ratio": 0.0,
-          "max_cons_run": 12,
-          "englishness": 0.0,
-          "dict_word_hits": 0
+          "rayleigh_R": 0.9997,
+          "false_alarm_prob": "4.22e-03",
+          "interval_regularity": 0.9998,
+          "size_regularity": 1.0,
+          "cycles_observed": 8.0,
+          "median_interval_s": 120.438,
+          "period_s": 120.547,
+          "jitter_pct": 0.0,
+          "seen_from": "client side"
         },
-        "contributions": {
-          "non_englishness": 0.535,
-          "cons_run": 0.394,
-          "low_vowel": 0.042,
-          "length": 0.028
-        }
+        "contributions": {}
       }
     }
   ]
