@@ -141,3 +141,18 @@ def test_veil_needs_both_kinds_of_evidence():
                                     reply=5000)
     for pkts in (polling_app, nameless_but_human):
         assert "encrypted_c2" not in {x.threat for x in _alerts(pkts)}
+
+
+def test_ping_flood_from_a_single_host():
+    from halfsight.types import Packet
+    pings = lambda pps, s: [Packet(i / pps, "10.0.0.5", "203.0.113.10", 0, 0, "ICMP", 1400) for i in range(pps * s)]
+    assert {a.threat for a in _alerts(pings(400, 20))} == {"icmp_flood"}
+    assert "icmp_flood" not in {a.threat for a in _alerts(pings(10, 120))}
+
+
+def test_a_udp_server_answering_many_clients_is_not_a_scanner():
+    from halfsight.types import Packet
+    replies = [Packet(i * 0.1, "192.0.2.2", "192.0.2.3", 9955, 2684 + i, "UDP", 32) for i in range(500)]
+    scan = [Packet(i * 0.1, "192.0.2.2", "192.0.2.3", 9955, 20 + i, "UDP", 32) for i in range(500)]
+    assert _alerts(replies) == []
+    assert "port_scan" in {a.threat for a in _alerts(scan)}

@@ -91,6 +91,14 @@ class ReconExfilDetector:
                     and f.dst_port not in _TRACEROUTE_PORTS)
         return False
 
+    @staticmethod
+    def _one_service_answering(fl: List[UniFlow]) -> bool:
+        """UDP from one fixed port to nothing but ephemeral ports: a server replying to
+        many clients behind one address. A scan that skips every port below 1024 would
+        look the same, but nobody scans like that."""
+        return (fl[0].proto == "UDP" and len({f.src_port for f in fl}) == 1
+                and min(f.dst_port for f in fl) > WELLKNOWN_MAX)
+
     def _scans(self, flows: List[UniFlow]) -> List[ReconResult]:
         # proto stays in the key so TCP and UDP breadth never add up to one scan
         vert: Dict[Tuple[str, str], Dict[str, List[UniFlow]]] = defaultdict(lambda: defaultdict(list))
@@ -109,6 +117,7 @@ class ReconExfilDetector:
         for (src, proto), by_dst in vert.items():
             v = {d: fl for d, fl in by_dst.items()
                  if len({f.dst_port for f in fl}) >= self.min_ports
+                 and not self._one_service_answering(fl)
                  and len(fl) / pair_total[(src, proto, d)] >= self.min_probe_ratio}
             h = {p: fl for p, fl in horiz.get((src, proto), {}).items()
                  if len({f.dst_ip for f in fl}) >= self.min_hosts

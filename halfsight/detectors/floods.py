@@ -1,7 +1,7 @@
 """
 Volumetric-DoS and slow-exhaustion detection from one-directional flow.
 
-Covers four related threats a diode can see without the return path:
+Covers five related threats a diode can see without the return path:
 
   * SYN flood — a storm of SYNs to a victim that never complete. Because we
     never see the SYN-ACK, we lean on half-open ratio, source-IP spread
@@ -12,6 +12,7 @@ Covers four related threats a diode can see without the return path:
   * Reflection/amplification — the observed side is the *reflected* traffic:
     large UDP responses from classic amplifiers (DNS/NTP/memcached/SSDP source
     ports) converging on one victim.
+  * ICMP flood — more pings per second at one host than anyone has a use for.
   * Slowloris / slow-HTTP — the opposite of volumetric: a few dozen long-lived,
     low-byte-rate, partial-header connections holding a web server's pool open.
 
@@ -42,7 +43,7 @@ _AMPLIFIER_PORTS = {
 @dataclass
 class FloodResult:
     dst_ip: str
-    threat: str                 # 'syn_flood'|'udp_flood'|'reflection_amplification'|'slowloris'|'benign'
+    threat: str                 # 'syn_flood'|'udp_flood'|'icmp_flood'|'reflection_amplification'|'slowloris'|'benign'
     score: float
     confidence: float
     evidence: dict = field(default_factory=dict)
@@ -101,11 +102,12 @@ def _peak_overlap(flows: List[UniFlow]) -> int:
 class FloodSlowlorisDetector:
     def __init__(self, window_s: float = 10.0,
                  syn_rate_thr: float = 40.0, udp_pps_thr: float = 500.0,
-                 slowloris_min_conns: int = 20):
+                 slowloris_min_conns: int = 20, icmp_pps_thr: float = 200.0):
         self.window_s = window_s
         self.syn_rate_thr = syn_rate_thr
         self.udp_pps_thr = udp_pps_thr
         self.slowloris_min_conns = slowloris_min_conns
+        self.icmp_pps_thr = icmp_pps_thr
         self.hf = HalfFlowReconstructor()
 
     def analyze_window(self, flows: List[UniFlow]) -> List[FloodResult]:
@@ -243,6 +245,20 @@ class FloodSlowlorisDetector:
                     {"pps": round(pps, 1), "unique_sources": len(set(flood_srcs)),
                      "peak_window_s": flood_s,
                      "src_ip_entropy": round(src_entropy, 3)}))
+
+        # ---- ICMP flood ----------------------------------------------------
+        # Nothing legitimate pings one host hundreds of times a second, so unlike UDP
+        # this needs no minimum number of sources.
+        icmp = [f for f in flows if f.proto == "ICMP"]
+        if sum(f.packets for f in icmp) >= self.icmp_pps_thr:
+            ts, _, idx = _packet_series(icmp)
+            m = _peak_window(ts, np.ones(len(ts)), self.window_s)
+            pps = float(m.sum()) / (self.window_s if long_span else w)
+            if pps >= self.icmp_pps_thr:
+                who = [icmp[i].src_ip for i in np.unique(idx[m])]
+                drive = 0.6 + 0.4 * min(1.0, pps / (10 * self.icmp_pps_thr))
+                out.append(FloodResult(dst, "icmp_flood", round(drive, 4), round(drive * 0.95, 4),
+                    {"pps": round(pps, 1), "unique_sources": len(set(who)), "peak_window_s": peak_s}))
 
         # ---- Slowloris -----------------------------------------------------
         web = [f for f in flows if f.dst_port in (80, 443, 8080, 8443) and f.proto == "TCP"]
