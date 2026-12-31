@@ -1,0 +1,126 @@
+"""The API end to end: upload a capture, read alerts, and try to cook the books."""
+import importlib
+import json
+import sys
+import time
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+
+from eval import labeled as L  # noqa: E402
+from halfsight.pcap import write_pcap  # noqa: E402
+
+
+def boot():
+    """Start the app from scratch, the way a restart would."""
+    for name in [m for m in sys.modules if m.startswith("backend.app")]:
+        del sys.modules[name]
+    return importlib.import_module("backend.app.main")
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setenv("CYCLOPS_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    return tmp_path
+
+
+def upload(client, path, name="lab.pcap"):
+    with open(path, "rb") as f:
+        r = client.post("/api/pcap/upload", files={"file": (name, f)})
+    assert r.status_code == 202, r.text
+    job = r.json()["job_id"]
+    for _ in range(200):
+        j = client.get(f"/api/jobs/{job}").json()
+        if j["status"] in ("completed", "failed"):
+            assert j["status"] == "completed", j
+            return j
+        time.sleep(0.05)
+    raise AssertionError("job never finished")
+
+
+def flood(tmp_path):
+    path = tmp_path / "flood.pcap"
+    write_pcap(str(path), L.syn_flood(0.0, "203.0.113.10", 2)[0])
+    return path
+
+
+def first_alert(client):
+    return client.get("/api/alerts").json()["items"][0]
+
+
+def test_evidence_survives_a_restart(state):
+    app = boot()
+    with TestClient(app.app) as c:
+        upload(c, flood(state))
+        ev = first_alert(c)["evidence_id"]
+        before = c.get(f"/api/evidence/{ev}/verify").json()
+        head = c.get("/api/status").json()["ledger"]["head"]
+        assert before["verified"], before
+    app = boot()
+    with TestClient(app.app) as c:
+        assert c.get(f"/api/evidence/{ev}/verify").json()["verified"]
+        led = c.get("/api/status").json()["ledger"]
+        assert led["head"] == head and led["blocks"] == 2 and led["chain_intact"]
+        assert c.get(f"/api/ledger/check?head={head}").json()["known"]
+        assert not c.get(f"/api/ledger/check?head={'0' * 64}").json()["known"]
+
+
+def edit(app, table, where, change):
+    with app.service._storage.engine.begin() as db:
+        key, payload = db.execute(text(f"select rowid, payload from {table} where {where}")).first()
+        payload = json.loads(payload)
+        change(payload)
+        db.execute(text(f"update {table} set payload=:p where rowid=:k"),
+                   {"p": json.dumps(payload), "k": key})
+
+
+@pytest.mark.parametrize("table,where,change,problem", [
+    ("detection_records", "kind='alerts'", lambda p: p.update(severity="low", title="nothing here"),
+     "alert_matches"),
+    ("evidence_bundles", "1=1", lambda p: p["alert"].update(severity="low"), "contents_match"),
+    ("evidence_blocks", "block_index=1", lambda p: p.update(ts=1.0), "signature"),
+])
+def test_editing_the_database_is_caught(state, table, where, change, problem):
+    app = boot()
+    with TestClient(app.app) as c:
+        upload(c, flood(state))
+        ev = first_alert(c)["evidence_id"]
+        edit(app, table, where, change)
+        r = c.get(f"/api/evidence/{ev}/verify").json()
+        assert not r["verified"] and r["checks"][problem] is False and r["problems"]
+
+
+def test_deleting_the_evidence_is_caught(state):
+    app = boot()
+    with TestClient(app.app) as c:
+        upload(c, flood(state))
+        ev = first_alert(c)["evidence_id"]
+        with app.service._storage.engine.begin() as db:
+            db.execute(text("delete from evidence_bundles"))
+        assert c.get(f"/api/evidence/{ev}/verify").json()["verified"] is False
+        assert c.get("/api/evidence/EV-99-0/verify").status_code == 404
+
+
+def test_proof_can_be_checked_with_nothing_but_sha256(state):
+    """What a judge's phone does: hash the text, walk the path, compare the header."""
+    import hashlib
+    h = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
+    app = boot()
+    with TestClient(app.app) as c:
+        upload(c, flood(state))
+        p = c.get(f"/api/evidence/{first_alert(c)['evidence_id']}/proof").json()
+        node = h(b"\x00" + bytes.fromhex(h(p["payload"].encode())))
+        for sib, side in p["proof"]:
+            pair = node + sib if side == "R" else sib + node
+            node = h(b"\x01" + bytes.fromhex(pair))
+        headers = c.get("/api/ledger/headers").json()["headers"]
+        mine = json.loads(headers[p["block_index"]]["text"])
+        assert node == mine["merkle_root"]
+        for prev, cur in zip(headers, headers[1:]):
+            assert json.loads(cur["text"])["prev_hash"] == h(prev["text"].encode())
+        assert h(headers[-1]["text"].encode()) == c.get("/api/status").json()["ledger"]["head"]

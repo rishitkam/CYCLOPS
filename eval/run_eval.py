@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import sys
 import time
 
@@ -259,25 +260,21 @@ def eval_spoof_vs_crowd(N):
 
 
 def eval_tamper(N):
+    """Edit one random sealed bundle per ledger; the check must name that bundle and
+    no other."""
     localised = 0
     for i in range(N):
-        led = EvidenceLedger(f"sensor-{i}", b"k" + bytes([i % 251]), batch_size=1000)
-        import random
         rr = random.Random(1234 + i)
-        k = rr.randint(6, 20)
-        for j in range(k):
-            b = EvidenceBundle({"id": j}, {"f": j}, [f"{i}:{j}"], {"x": j}, "m", "1")
+        led = EvidenceLedger(f"sensor-{i}", batch_size=1000)
+        bundles = [EvidenceBundle({"id": j}, {"f": j}, [f"{j:064x}"], {"x": j}, "m", "1")
+                   for j in range(rr.randint(6, 20))]
+        for j, b in enumerate(bundles):
             led.add(b, float(j))
-        led.seal(float(k))
-        # tamper one random leaf inside the sealed block
-        blk = led.blocks[-1]
-        tgt = rr.randint(0, len(blk.bundle_digests) - 1)
-        blk.bundle_digests[tgt] = "deadbeef" * 8
-        # recompute the block's merkle root as an auditor would, detect mismatch
-        from halfsight.evidence.ledger import MerkleTree
-        recomputed = MerkleTree(blk.bundle_digests).root
-        if recomputed != blk.merkle_root:
-            localised += 1
+        led.seal(float(len(bundles)))
+        tgt = rr.randrange(len(bundles))
+        bundles[tgt].alert = {"id": tgt, "edited": True}
+        bad = [j for j, b in enumerate(bundles) if not led.verify_bundle(b, 1, j).ok]
+        localised += bad == [tgt]
     return {"tamper_localisation_accuracy": round(localised / N, 3), "n": N}
 
 

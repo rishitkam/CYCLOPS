@@ -34,7 +34,7 @@ def run(path: str, backend: str = "auto", window_s: float = 60.0):
     now = (last_ts or 0.0) + 1.0
     pipe = Pipeline(sensor_id="pcap-ingest")
     alerts = pipe.run_window(flows, now=now, window_s=window_s)
-    pipe.seal_and_anchor(now)
+    pipe.seal(now)
     span = (last_ts - first_ts) if (first_ts is not None and last_ts is not None) else 0.0
     return {"packets": n, "flows": len(flows), "span_s": round(span, 2),
             "alerts": alerts, "ledger": pipe.ledger.summary()}
@@ -107,7 +107,7 @@ def run_streaming(path: str, backend: str = "auto", window_s: float = 600.0,
         a = pipe.beacon_alert(src, dst, [c], c.arrival_ts, c.payload_sizes, now)
         if a:
             collect(a)
-    pipe.seal_and_anchor(now)
+    pipe.seal(now)
     span = (last_ts - first_ts) if (first_ts is not None) else 0.0
     return {"packets": packets, "windows": windows, "window_s": window_s,
             "span_s": round(span, 2), "alerts": alerts, "ledger": pipe.ledger.summary()}

@@ -93,7 +93,7 @@ def test_evidence_says_so_when_there_are_no_raw_bytes():
 
 
 def test_proof_cannot_bring_its_own_root():
-    led = EvidenceLedger("s", b"k")
+    led = EvidenceLedger("s")
     led.add(EvidenceBundle({"id": 1}, {}, [], {}, "m", "1"), 1.0)
     led.seal(1.0)
     assert led.verify_bundle_proof(led.bundle_proof(1, 0))

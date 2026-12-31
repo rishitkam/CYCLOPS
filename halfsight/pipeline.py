@@ -61,14 +61,17 @@ class FlowTable:
 
 
 class Pipeline:
-    def __init__(self, sensor_id: str = "enclave-sensor-01", signing_key: bytes = b"demo-key"):
+    def __init__(self, sensor_id: str = "enclave-sensor-01",
+                 ledger: Optional[EvidenceLedger] = None):
+        """`ledger`: pass a persistent one to keep evidence across runs. The default is
+        in-memory with a throwaway key, which is right for tests and one-off CLI runs."""
         self.hf = HalfFlowReconstructor()
         self.beacon = SpectralBeaconDetector()
         self.dga = DGAClassifier()
         self.tunnel = DNSTunnelDetector()
         self.floods = FloodSlowlorisDetector()
         self.recon = ReconExfilDetector()
-        self.ledger = EvidenceLedger(sensor_id, signing_key)
+        self.ledger = ledger or EvidenceLedger(sensor_id)
 
     # ---- helpers -----------------------------------------------------------
     @staticmethod
@@ -109,6 +112,7 @@ class Pipeline:
                 "flows": len(flows) if flows else 1, "hash_source": hash_source},
             packet_hashes=pkt_hashes, feature_vector=features,
             model_id=MODEL_ID, model_version=MODEL_VERSION)
+        alert.bundle = bundle
         self.ledger.add(bundle, now)
         return alert
 
@@ -221,8 +225,6 @@ class Pipeline:
 
         return alerts
 
-    def seal_and_anchor(self, now: float):
-        blk = self.ledger.seal(now)
-        if blk:
-            self.ledger.anchor(blk.index)
-        return blk
+    def seal(self, now: float):
+        """Close the open evidence batch into a signed block."""
+        return self.ledger.seal(now)

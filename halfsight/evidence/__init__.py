@@ -1,3 +1,4 @@
-from .ledger import EvidenceLedger, EvidenceBundle, MerkleTree, Block
+from .keys import SigningKey
+from .ledger import Block, EvidenceBundle, EvidenceLedger, MerkleTree, Verdict
 
-__all__ = ["EvidenceLedger", "EvidenceBundle", "MerkleTree", "Block"]
+__all__ = ["Block", "EvidenceBundle", "EvidenceLedger", "MerkleTree", "SigningKey", "Verdict"]

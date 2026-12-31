@@ -74,6 +74,25 @@ def verify_evidence(evidence_id: str):
     return evidence
 
 
+@app.get("/api/evidence/{evidence_id}/proof")
+def get_proof(evidence_id: str):
+    proof = service.proof(evidence_id)
+    if proof is None:
+        raise HTTPException(status_code=404, detail="evidence not found")
+    return proof
+
+
+@app.get("/api/ledger/headers")
+def get_ledger_headers():
+    return {"headers": service.ledger_headers()}
+
+
+@app.get("/api/ledger/check")
+def check_ledger_head(head: str = Query(pattern="^[0-9a-f]{64}$")):
+    """Was this fingerprint, noted earlier, ever the head of our ledger?"""
+    return {"head": head, "known": service.knows_head(head)}
+
+
 @app.get("/api/incidents")
 def get_incidents(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
     return service.page("incidents", limit, offset)

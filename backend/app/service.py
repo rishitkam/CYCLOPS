@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import os
-import hashlib
-import json
 import sys
 import tempfile
 import threading
@@ -19,8 +17,9 @@ sys.path.insert(0, str(ENGINE_ROOT))
 
 from halfsight.pcap import read_pcap  # noqa: E402
 from halfsight.pipeline import MODEL_ID, MODEL_VERSION, FlowTable, Pipeline  # noqa: E402
-from .storage import Storage
-from .correlation import correlate
+from .correlation import correlate  # noqa: E402
+from .evidence import SENSOR_ID, EvidenceStore  # noqa: E402
+from .storage import Storage  # noqa: E402
 
 
 class CyclopsService:
@@ -29,6 +28,7 @@ class CyclopsService:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._storage = Storage()
+        self._store = EvidenceStore(self._storage)
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cyclops-pcap")
         self._jobs: dict[str, dict[str, Any]] = {
             job["job_id"]: job for job in self._storage.load_jobs()}
@@ -38,10 +38,6 @@ class CyclopsService:
         self._flows: list[dict[str, Any]] = []
         self._evidence: list[dict[str, Any]] = []
         self._incidents: list[dict[str, Any]] = self._storage.load_records("incidents")
-        self._ledger = {"sensor_id": "api-sensor-01", "blocks": 1,
-                        "pending": 0, "anchored_blocks": 0,
-                        "chain_intact": True, "first_broken_block": None,
-                        "head": None}
         self._stats = {"packets": 0, "span_s": 0.0, "source": "empty"}
         self._performance = {"processing_seconds": 0.0,
                              "packets_per_second": 0.0,
@@ -61,10 +57,10 @@ class CyclopsService:
                 "start_ts": flow.start_ts, "end_ts": flow.last_ts}
 
     @staticmethod
-    def _alert_record(alert: Any, index: int) -> dict[str, Any]:
+    def _alert_record(alert: Any, evidence_id: str) -> dict[str, Any]:
         record = alert.to_record()
-        record.update({"id": f"ALT-{index:04d}",
-                       "evidence_id": f"EV-{index:04d}",
+        record.update({"id": evidence_id.replace("EV", "ALT"),
+                       "evidence_id": evidence_id,
                        "source": alert.flow_key.split("->", 1)[0],
                        "destination": alert.flow_key.split("->", 1)[-1]})
         return record
@@ -137,7 +133,7 @@ class CyclopsService:
     def analyze_file(self, path: str, source: str | None = None,
                      job_id: str | None = None) -> dict[str, Any]:
         started = time.perf_counter()
-        pipeline = Pipeline(sensor_id="api-sensor-01")
+        pipeline = Pipeline(sensor_id=SENSOR_ID)
         table = FlowTable()
         packet_count = 0
         first_ts = last_ts = None
@@ -153,26 +149,23 @@ class CyclopsService:
                           flows_detected=len(flows))
         now = (last_ts or time.time()) + 1.0
         alerts = pipeline.run_window(flows, now=now, window_s=60.0)
-        pipeline.seal_and_anchor(now)
+        evidence_ids = self._store.seal([a.bundle for a in alerts], now)
         span = (last_ts - first_ts) if first_ts is not None and last_ts is not None else 0.0
         elapsed = max(time.perf_counter() - started, 0.000001)
-        alert_records = [self._alert_record(alert, i) for i, alert in enumerate(alerts, 1)]
+        alert_records = [self._alert_record(a, ev) for a, ev in zip(alerts, evidence_ids)]
 
         with self._lock:
             self._alerts = alert_records
             self._flows = [self._flow_record(flow) for flow in flows]
             self._evidence = [{"id": alert["evidence_id"], "alert_id": alert["id"],
                                "threat": alert["threat"], "status": "SEALED",
-                               "ts": alert["ts"],
-                               "sha256": hashlib.sha256(json.dumps(alert, sort_keys=True).encode()).hexdigest(),
-                               "merkle_root": pipeline.ledger.blocks[-1].merkle_root,
-                               "verified": True} for alert in alert_records]
+                               "ts": alert["ts"], "sha256": source_alert.bundle.digest()}
+                              for alert, source_alert in zip(alert_records, alerts)]
             self._incidents = correlate(alert_records, self._evidence)
             self._storage.replace_records("alerts", self._alerts, "id")
             self._storage.replace_records("flows", self._flows, "id")
             self._storage.replace_records("evidence", self._evidence, "id")
             self._storage.replace_records("incidents", self._incidents, "incident_id")
-            self._ledger = pipeline.ledger.summary()
             self._stats = {"packets": packet_count, "span_s": round(span, 2),
                            "source": source or os.path.basename(path)}
             self._performance = {"processing_seconds": round(elapsed, 4),
@@ -202,7 +195,7 @@ class CyclopsService:
                     "evidence": list(self._evidence),
                     "incidents": list(self._incidents),
                     "performance": dict(self._performance),
-                    "ledger": dict(self._ledger)}
+                    "ledger": self._store.summary()}
 
     def page(self, name: str, limit: int = 50, offset: int = 0) -> dict[str, Any]:
         limit = max(1, min(limit, 200))
@@ -213,16 +206,17 @@ class CyclopsService:
                 "next_offset": offset + limit if offset + limit < len(values) else None}
 
     def verify_evidence(self, evidence_id: str) -> dict[str, Any] | None:
-        with self._lock:
-            evidence = next((item for item in self._evidence if item["id"] == evidence_id), None)
-            if evidence is None:
-                return None
-            alert = next((item for item in self._alerts if item["id"] == evidence["alert_id"]), None)
-            digest = hashlib.sha256(json.dumps(alert or {}, sort_keys=True).encode()).hexdigest()
-            verified = digest == evidence.get("sha256") and self._ledger.get("chain_intact", False)
-            return {"evidence_id": evidence_id, "sha256": evidence.get("sha256"),
-                    "merkle_root": evidence.get("merkle_root"), "verified": verified,
-                    "ledger_chain_intact": self._ledger.get("chain_intact", False)}
+        shown = self._storage.load_record("alerts", evidence_id.replace("EV", "ALT"))
+        return self._store.verify(evidence_id, shown)
+
+    def proof(self, evidence_id: str) -> dict[str, Any] | None:
+        return self._store.proof(evidence_id)
+
+    def ledger_headers(self) -> list[dict[str, Any]]:
+        return self._store.headers()
+
+    def knows_head(self, head: str) -> bool:
+        return self._store.contains_head(head)
 
     def job_counts(self) -> dict[str, int]:
         with self._lock:

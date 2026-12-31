@@ -97,9 +97,7 @@ def main():
 
     pipe = Pipeline()
     alerts = pipe.run_window(flows, now=2000.0, window_s=30.0)
-    # flush remaining evidence into a final block and anchor it
-    for i in range(2):
-        pipe.seal_and_anchor(2000.0 + i)
+    pipe.seal(2000.0)
 
     alerts.sort(key=lambda a: -a.confidence)
     print(f"ALERTS ({len(alerts)}) — ranked by confidence")

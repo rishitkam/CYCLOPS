@@ -215,6 +215,7 @@ class Alert:
     title: str
     evidence: dict = field(default_factory=dict)     # human + machine readable
     contributions: dict = field(default_factory=dict)  # feature -> attribution (explainability)
+    bundle: Optional[object] = field(default=None, repr=False, compare=False)  # sealed EvidenceBundle
 
     def to_record(self) -> dict:
         return {
