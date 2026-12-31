@@ -10,6 +10,17 @@
     "within_1pct_of_recording": 0.9592,
     "within_1pct_once_holes_are_counted": 0.9796
   },
+  "6": {
+    "connections": 292780,
+    "recorded_bytes": 21924757400,
+    "rebuilt_bytes": 21580490276,
+    "connections_with_holes": 1438,
+    "over_1mb": 1796,
+    "we_said_more": 59,
+    "explained_by_holes": 55,
+    "within_1pct_of_recording": 0.9543,
+    "within_1pct_once_holes_are_counted": 0.9844
+  },
   "7": {
     "connections": 54109,
     "recorded_bytes": 4307611971,
@@ -20,6 +31,17 @@
     "explained_by_holes": 1,
     "within_1pct_of_recording": 0.9829,
     "within_1pct_once_holes_are_counted": 0.9872
+  },
+  "8": {
+    "connections": 240244,
+    "recorded_bytes": 17261370572,
+    "rebuilt_bytes": 17098621567,
+    "connections_with_holes": 1111,
+    "over_1mb": 1591,
+    "we_said_more": 110,
+    "explained_by_holes": 97,
+    "within_1pct_of_recording": 0.8693,
+    "within_1pct_once_holes_are_counted": 0.9296
   },
   "10": {
     "connections": 340062,
@@ -53,5 +75,16 @@
     "explained_by_holes": 11,
     "within_1pct_of_recording": 0.9648,
     "within_1pct_once_holes_are_counted": 0.9824
+  },
+  "13": {
+    "connections": 724967,
+    "recorded_bytes": 31583123408,
+    "rebuilt_bytes": 31413234163,
+    "connections_with_holes": 606,
+    "over_1mb": 2651,
+    "we_said_more": 142,
+    "explained_by_holes": 109,
+    "within_1pct_of_recording": 0.9136,
+    "within_1pct_once_holes_are_counted": 0.9544
   }
 }
