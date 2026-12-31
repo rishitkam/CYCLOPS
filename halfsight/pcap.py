@@ -19,6 +19,7 @@ import socket
 import struct
 from typing import Iterator, List, Optional
 
+from .tls import HelloCollector
 from .types import (Packet, FLAG_FIN, FLAG_SYN, FLAG_RST, FLAG_PSH, FLAG_ACK)
 
 # ---- link-layer / protocol constants --------------------------------------
@@ -191,7 +192,7 @@ def _parse_l4(l4: bytes, wire: int, proto: int, src: str, dst: str,
                         and wire <= len(l4) and b"\r\n\r\n" not in payload)
         return Packet(ts, src, dst, sport, dport, "TCP", max(0, wire - off), tcp_flags=flags,
                       tcp_tsval=tsval, tcp_tsecr=tsecr, tcp_seq=seq, tcp_ack=ack,
-                      http_partial=http_partial)
+                      http_partial=http_partial, payload=payload or None)
     if proto == 17 and len(l4) >= 8:           # UDP
         sport, dport = struct.unpack("!HH", l4[0:4])
         qn = qt = None
@@ -397,11 +398,30 @@ def _is_pcapng(path: str) -> bool:
         return f.read(4) == PCAPNG_SHB
 
 
-def _to_packets(frames) -> Iterator[Packet]:
-    frags: dict = {}
-    for ts, linktype, frame in frames:
+class PacketDecoder:
+    """Frames in, packets out. Holds the little state that spans packets: IP fragments
+    and TLS hellos split over several segments. Used for files and live capture alike."""
+
+    def __init__(self) -> None:
+        self._frags: dict = {}
+        self._hellos = HelloCollector()
+
+    def decode(self, ts: float, linktype: int, frame: bytes) -> Optional[Packet]:
         ipd = _link_to_ip(linktype, frame)
-        pkt = _parse_ip(ipd, ts, frags) if ipd else None
+        pkt = _parse_ip(ipd, ts, self._frags) if ipd else None
+        if pkt is not None and pkt.payload:
+            pkt.hello = self._hellos.feed((pkt.src_ip, pkt.dst_ip, pkt.src_port, pkt.dst_port),
+                                          pkt.tcp_seq or 0, pkt.payload)
+            if pkt.hello is not None:
+                pkt.sni = pkt.hello.sni
+            pkt.payload = None              # content is never kept past this point
+        return pkt
+
+
+def _to_packets(frames) -> Iterator[Packet]:
+    decoder = PacketDecoder()
+    for ts, linktype, frame in frames:
+        pkt = decoder.decode(ts, linktype, frame)
         if pkt:
             yield pkt
 

@@ -9,8 +9,11 @@ part of the model rather than an inconvenience to be papered over.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 import math
+
+if TYPE_CHECKING:
+    from .tls import Hello
 
 
 @dataclass
@@ -34,6 +37,8 @@ class Packet:
     sni: Optional[str] = None
     http_partial: bool = False   # saw partial/incomplete HTTP request line/headers
     digest: Optional[str] = None  # sha256 of the captured IP packet (set by the pcap reader)
+    hello: Optional["Hello"] = None         # parsed TLS hello, on the packet that completes it
+    payload: Optional[bytes] = field(default=None, repr=False)  # decoder scratch, cleared at once
 
 
 # TCP flag bits
@@ -107,6 +112,7 @@ class UniFlow:
     dns_qnames: List[str] = field(default_factory=list)
     dns_qtypes: List[str] = field(default_factory=list)
     sni_names: List[str] = field(default_factory=list)
+    hello: Optional["Hello"] = None      # the first TLS hello this side sent
     http_partial_count: int = 0
 
     @property
@@ -167,6 +173,8 @@ class UniFlow:
             self.dns_qtypes.append(p.dns_qtype or "A")
         if p.sni:
             self.sni_names.append(p.sni)
+        if p.hello is not None and self.hello is None:
+            self.hello = p.hello
 
     def _track_acks(self, p: Packet) -> None:
         if p.tcp_flags & FLAG_SYN:
