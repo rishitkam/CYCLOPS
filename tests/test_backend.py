@@ -139,3 +139,64 @@ def test_console_treats_captured_text_as_hostile(state):
         page = c.get("/")
         assert "script-src 'self'" in page.headers["content-security-policy"]
         assert "<script>" not in page.text and "<style>" not in page.text and "style=" not in page.text
+
+
+def test_alerts_pile_up_across_uploads_and_restarts(state):
+    app = boot()
+    with TestClient(app.app) as c:
+        upload(c, flood(state), "monday.pcap")
+        upload(c, flood(state), "tuesday.pcap")
+    app = boot()
+    with TestClient(app.app) as c:
+        items = c.get("/api/alerts").json()["items"]
+        assert [a["capture"] for a in items] == ["tuesday.pcap", "monday.pcap"]
+        assert all(c.get(f"/api/evidence/{a['evidence_id']}/verify").json()["verified"] for a in items)
+        incidents = c.get("/api/incidents").json()["items"]
+        assert len({i["incident_id"] for i in incidents}) == 2
+        assert {i["host"] for i in incidents} == {"203.0.113.10"}
+
+
+def test_detector_status_reports_work_done_not_green_lights(state):
+    app = boot()
+    with TestClient(app.app) as c:
+        before = {d["name"]: d for d in c.get("/api/status").json()["detectors"]}
+        assert all(d["windows_checked"] == d["alerts"] == 0 for d in before.values())
+        upload(c, flood(state))
+        s = c.get("/api/status").json()
+        after = {d["name"]: d for d in s["detectors"]}
+        assert after["FLOODLIGHT"]["alerts"] == 1 and after["SPECTER"]["windows_checked"] == 1
+        reply = next(q for q in s["coverage"] if q["id"] == "reply")
+        assert reply["flows"] == s["stats"]["flows"] > 0
+
+
+def test_live_source_reaches_the_console_sealed(state):
+    from halfsight import sources
+    app = boot()
+    with TestClient(app.app) as c, c.websocket_connect("/api/live") as ws:
+        assert ws.receive_json()["type"] == "ready"
+        app.service.start_live(sources.replay(str(flood(state)), speed=50), peek_s=1.0)
+        with pytest.raises(RuntimeError):
+            app.service.start_live(sources.replay(str(flood(state)), speed=50))
+        event = ws.receive_json()
+        assert event["type"] == "alerts_updated" and "203.0.113.10" in event["top"]
+        app.service._live_thread.join(20)
+        s = c.get("/api/status").json()
+        assert s["live"]["running"] is False and s["live"]["error"] is None
+        assert s["stats"]["packets"] == s["live"]["packets"] > 0
+        assert c.get(f"/api/evidence/{first_alert(c)['evidence_id']}/verify").json()["verified"]
+
+
+def test_a_dead_sensor_does_not_look_like_a_quiet_network(state):
+    from halfsight.sources import Source
+
+    class Broken(Source):
+        name = "broken"
+
+        def _run(self, analyzer):
+            raise OSError("cable fell out")
+
+    app = boot()
+    app.service.start_live(Broken())
+    app.service._live_thread.join(5)
+    live = app.service.status()["live"]
+    assert not live["running"] and "cable fell out" in live["error"]

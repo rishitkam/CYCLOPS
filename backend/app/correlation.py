@@ -9,8 +9,8 @@ from .scoring import score_incident
 
 def _host(alert: dict[str, Any]) -> str:
     source = str(alert.get("source", "unknown"))
-    if source in {"", "*"}:
-        return "unknown"
+    if source in {"", "*"}:                     # many senders: the story is about the target
+        return str(alert.get("destination") or "unknown")
     if source.startswith("["):                  # [2001:db8::1]:443
         return source[1:].split("]", 1)[0]
     return source if source.count(":") > 1 else source.split(":", 1)[0]
@@ -20,7 +20,22 @@ def _timestamp(value: Any) -> str:
     return datetime.fromtimestamp(float(value), timezone.utc).isoformat()
 
 
-def correlate(alerts: list[dict[str, Any]], evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:
+REASONS = {
+    "c2_beaconing": "Calls one outside address on a clock",
+    "encrypted_c2": "Encrypted sessions that behave like an implant",
+    "dga_domain": "Looks up machine-made domain names",
+    "dns_tunnelling": "Moves data through DNS names",
+    "port_scan": "Probes ports or hosts",
+    "data_exfiltration": "Sends out far more than it gets back",
+    "syn_flood": "Connection flood that never completes",
+    "udp_flood": "UDP flood", "icmp_flood": "Ping flood",
+    "reflection_amplification": "Flood bounced off other people's servers",
+    "slowloris": "Holds a web server's connections open",
+}
+
+
+def correlate(alerts: list[dict[str, Any]], evidence: list[dict[str, Any]],
+              capture: str = "") -> list[dict[str, Any]]:
     """Group alerts by observed source and a five-minute analysis window."""
     groups: dict[tuple[str, int], list[dict[str, Any]]] = {}
     for alert in alerts:
@@ -39,28 +54,22 @@ def correlate(alerts: list[dict[str, Any]], evidence: list[dict[str, Any]]) -> l
                      "detector": item["detector"], "alert_id": item["id"]}
                     for item in detections]
         detector_names = {item["detector"] for item in detections}
-        reasons = []
-        if "beaconing" in detector_names or any(item["threat"] == "c2_beaconing" for item in detections):
-            reasons.append("Periodic outbound communication")
-        if "dga" in detector_names or any(item["threat"] == "dga_domain" for item in detections):
-            reasons.append("Suspicious generated domain")
-        if "dns_tunnel" in detector_names or any(item["threat"] == "dns_tunnelling" for item in detections):
-            reasons.append("High-capacity DNS naming pattern")
-        if not reasons:
-            reasons.append("Anomalous network behavior scored by the detection ensemble")
-        incident_id = f"INC-{index:04d}"
+        reasons = [text for threat, text in REASONS.items()
+                   if any(item["threat"] == threat for item in detections)]
+        first = str(detections[0]["id"]).replace("ALT-", "").rsplit("-", 1)[0]
+        incident_id = f"INC-{first}-{index}"
         incidents.append({
             "incident_id": incident_id,
-            "host": host,
+            "host": host, "capture": capture, "last_ts": float(detections[-1]["ts"]),
             **scoring,
             "confidence": round(max(item["confidence"] for item in compact), 4),
             "detections": compact,
             "timeline": timeline,
-            "recommendation": "Investigate and isolate host" if scoring["severity"] in {"high", "critical"} else "Continue monitoring",
-            "explanation": {"summary": "Correlated network threat detected",
+            "recommendation": "Isolate this host and look at it" if scoring["severity"] in {"high", "critical"} else "Keep watching",
+            "explanation": {"summary": "; ".join(reasons),
                             "reasons": reasons,
                             "supporting_detectors": sorted(detector_names)},
-            "chain": ["PCAP", "FLOW", *sorted(detector_names), "CALIBER",
+            "chain": ["PCAP", "FLOW", *sorted(detector_names),
                       "CORRELATION", "WIRESEAL"],
             "evidence_verified": all(item.get("evidence_id") in evidence_ids for item in compact),
         })

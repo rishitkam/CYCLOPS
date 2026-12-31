@@ -1,13 +1,14 @@
 """Queued application service adapting the HalfSight engine to API records."""
 from __future__ import annotations
 
+import heapq
 import os
 import sys
 import tempfile
 import threading
 import time
 import uuid
-from collections import deque
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
@@ -15,15 +16,33 @@ from typing import Any, Callable
 ENGINE_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ENGINE_ROOT))
 
+from halfsight.analyzer import Analyzer  # noqa: E402
+from halfsight.coverage import Coverage  # noqa: E402
 from halfsight.pcap import read_pcap  # noqa: E402
-from halfsight.pipeline import MODEL_ID, MODEL_VERSION, FlowTable, Pipeline  # noqa: E402
+from halfsight.pipeline import MODEL_ID, MODEL_VERSION, Pipeline  # noqa: E402
 from .correlation import correlate  # noqa: E402
 from .evidence import SENSOR_ID, EvidenceStore  # noqa: E402
 from .storage import Storage  # noqa: E402
 
 
+FILE_WINDOW_S = 1800.0          # uploads: long windows see slower beacons
+MAX_FLOWS_SHOWN = 2000          # biggest flows kept for display, per run
+MAX_ALERTS_SHOWN = 5000         # older ones stay in the database and the ledger
+
+# name -> (detector label used on alerts, what it looks for)
+DETECTORS = {
+    "SPECTER": ("beaconing", "machines calling home on a clock"),
+    "VEIL": ("veil", "malware inside encrypted sessions"),
+    "BABEL": ("dga", "machine-made domain names"),
+    "BURROW": ("dns_tunnel", "data smuggled through DNS"),
+    "FLOODLIGHT": ("floods", "floods, reflection and Slowloris"),
+    "SWEEP": ("recon", "port and host scans"),
+    "GHOSTFLOW": ("ghostflow", "data leaving, measured from ACKs"),
+}
+
+
 class CyclopsService:
-    """Queue PCAP jobs and keep the latest analysis snapshot in memory."""
+    """Run captures and live sources through the engine; keep what the console shows."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -37,15 +56,27 @@ class CyclopsService:
         self._alerts: list[dict[str, Any]] = []
         self._flows: list[dict[str, Any]] = []
         self._evidence: list[dict[str, Any]] = []
-        self._incidents: list[dict[str, Any]] = self._storage.load_records("incidents")
-        self._stats = {"packets": 0, "span_s": 0.0, "source": "empty"}
+        self._incidents: list[dict[str, Any]] = sorted(
+            self._storage.load_records("incidents"), key=lambda r: -float(r.get("last_ts", 0)))
+        self._stats = {"packets": 0, "records": 0, "flows": 0, "span_s": 0.0, "source": "empty"}
         self._performance = {"processing_seconds": 0.0,
                              "packets_per_second": 0.0,
                              "flows_per_second": 0.0, "last_job_id": None}
+        self._coverage: list[dict[str, Any]] = Coverage().report()
+        self._windows = 0                       # checked since this process started
+        self._live: dict[str, Any] | None = None
+        self._live_thread: threading.Thread | None = None
+        self._live_source: Any = None
         self._updated_at = time.time()
-        self._alerts = self._storage.load_records("alerts")
+        self._alerts = sorted(self._storage.load_records("alerts"), key=self._newest)[:MAX_ALERTS_SHOWN]
         self._flows = self._storage.load_records("flows")
-        self._evidence = self._storage.load_records("evidence")
+        self._evidence = sorted(self._storage.load_records("evidence"), key=self._newest)[:MAX_ALERTS_SHOWN]
+
+    @staticmethod
+    def _newest(record: dict[str, Any]) -> tuple[int, int]:
+        """Sort key: latest sealed first. Ids look like ALT-<block>-<i>."""
+        block, i = record["id"].split("-")[-2:]
+        return -int(block), int(i)
 
     @staticmethod
     def _flow_record(flow: Any) -> dict[str, Any]:
@@ -57,10 +88,10 @@ class CyclopsService:
                 "start_ts": flow.start_ts, "end_ts": flow.last_ts}
 
     @staticmethod
-    def _alert_record(alert: Any, evidence_id: str) -> dict[str, Any]:
+    def _alert_record(alert: Any, evidence_id: str, capture: str) -> dict[str, Any]:
         record = alert.to_record()
         record.update({"id": evidence_id.replace("EV", "ALT"),
-                       "evidence_id": evidence_id,
+                       "evidence_id": evidence_id, "capture": capture,
                        "source": alert.flow_key.split("->", 1)[0],
                        "destination": alert.flow_key.split("->", 1)[-1]})
         return record
@@ -108,12 +139,12 @@ class CyclopsService:
             result = self.analyze_file(path, source=source, job_id=job_id)
             self._set_job(job_id, status="completed", progress=100,
                           completed_at=time.time(), result={
-                              "alerts": len(result["alerts"]),
-                              "flows": len(result["flows"]),
+                              "alerts": result["new_alerts"],
+                              "flows": result["new_flows"],
                               "performance": result["performance"],
                           })
             self._emit({"type": "job_completed", "job_id": job_id,
-                        "status": "completed", "alerts": len(result["alerts"])})
+                        "status": "completed", "alerts": result["new_alerts"]})
         except Exception as exc:
             self._set_job(job_id, status="failed", progress=100,
                           completed_at=time.time(), error=str(exc))
@@ -130,53 +161,126 @@ class CyclopsService:
             value = self._jobs.get(job_id)
             return dict(value) if value else None
 
+    def _publish(self, alerts: list[Any], now: float, capture: str) -> list[dict[str, Any]]:
+        """Seal alerts, then show them. Nothing reaches the console unsealed."""
+        if not alerts:
+            return []
+        ids = self._store.seal([a.bundle for a in alerts], now)
+        records = [self._alert_record(a, ev, capture) for a, ev in zip(alerts, ids)]
+        evidence = [{"id": r["evidence_id"], "alert_id": r["id"], "threat": r["threat"],
+                     "status": "SEALED", "ts": r["ts"], "sha256": a.bundle.digest()}
+                    for r, a in zip(records, alerts)]
+        incidents = correlate(records, evidence, capture)
+        self._storage.add_records("alerts", records, "id")
+        self._storage.add_records("evidence", evidence, "id")
+        self._storage.add_records("incidents", incidents, "incident_id")
+        with self._lock:
+            self._alerts = (records + self._alerts)[:MAX_ALERTS_SHOWN]
+            self._evidence = (evidence + self._evidence)[:MAX_ALERTS_SHOWN]
+            self._incidents = (incidents + self._incidents)[:MAX_ALERTS_SHOWN]
+            self._updated_at = time.time()
+        self._emit({"type": "alerts_updated", "count": len(records), "capture": capture,
+                    "top": max(records, key=lambda r: r["confidence"])["title"]})
+        return records
+
+    def _keep_flows(self, flows: list[Any]) -> None:
+        biggest = heapq.nlargest(MAX_FLOWS_SHOWN, flows, key=lambda f: f.bytes)
+        records = [self._flow_record(f) for f in biggest]
+        with self._lock:
+            self._flows = records
+
     def analyze_file(self, path: str, source: str | None = None,
                      job_id: str | None = None) -> dict[str, Any]:
         started = time.perf_counter()
-        pipeline = Pipeline(sensor_id=SENSOR_ID)
-        table = FlowTable()
-        packet_count = 0
-        first_ts = last_ts = None
+        capture = source or os.path.basename(path)
+        coverage, found, total, biggest = Coverage(), [], 0, []
+
+        def window(flows: list[Any], now: float) -> None:
+            nonlocal total, biggest
+            coverage.add(flows)
+            total += len(flows)
+            biggest = heapq.nlargest(MAX_FLOWS_SHOWN, biggest + flows, key=lambda f: f.bytes)
+
+        an = Analyzer(Pipeline(sensor_id=SENSOR_ID), window_s=FILE_WINDOW_S, on_window=window,
+                      on_alerts=lambda alerts, now: found.extend(alerts))
+        size, told = max(1, os.path.getsize(path)), 0.0
         for packet in read_pcap(path, backend="auto"):
-            table.ingest(packet)
-            packet_count += 1
-            first_ts = packet.ts if first_ts is None else first_ts
-            last_ts = packet.ts
-
-        flows = table.snapshot()
+            an.add_packet(packet)
+            if job_id and an.packets % 20_000 == 0 and time.perf_counter() - told > 0.5:
+                told = time.perf_counter()
+                self._set_job(job_id, packets_processed=an.packets,
+                              progress=min(85, 5 + int(80 * an.packets * 400 / size)))
+        an.finish()
         if job_id:
-            self._set_job(job_id, progress=80, packets_processed=packet_count,
-                          flows_detected=len(flows))
-        now = (last_ts or time.time()) + 1.0
-        alerts = pipeline.run_window(flows, now=now, window_s=60.0)
-        evidence_ids = self._store.seal([a.bundle for a in alerts], now)
-        span = (last_ts - first_ts) if first_ts is not None and last_ts is not None else 0.0
+            self._set_job(job_id, progress=90, packets_processed=an.packets, flows_detected=total)
+        records = self._publish(found, an.clock + 1.0, capture)
+        self._keep_flows(biggest)
         elapsed = max(time.perf_counter() - started, 0.000001)
-        alert_records = [self._alert_record(a, ev) for a, ev in zip(alerts, evidence_ids)]
-
         with self._lock:
-            self._alerts = alert_records
-            self._flows = [self._flow_record(flow) for flow in flows]
-            self._evidence = [{"id": alert["evidence_id"], "alert_id": alert["id"],
-                               "threat": alert["threat"], "status": "SEALED",
-                               "ts": alert["ts"], "sha256": source_alert.bundle.digest()}
-                              for alert, source_alert in zip(alert_records, alerts)]
-            self._incidents = correlate(alert_records, self._evidence)
-            self._storage.replace_records("alerts", self._alerts, "id")
             self._storage.replace_records("flows", self._flows, "id")
-            self._storage.replace_records("evidence", self._evidence, "id")
-            self._storage.replace_records("incidents", self._incidents, "incident_id")
-            self._stats = {"packets": packet_count, "span_s": round(span, 2),
-                           "source": source or os.path.basename(path)}
+            self._windows += an.windows
+            self._coverage = coverage.report()
+            self._stats = {"packets": an.packets, "records": an.records, "flows": total,
+                           "span_s": round(an.clock - (an.first_ts or 0.0), 2), "source": capture}
             self._performance = {"processing_seconds": round(elapsed, 4),
-                                 "packets_per_second": round(packet_count / elapsed, 2),
-                                 "flows_per_second": round(len(flows) / elapsed, 2),
+                                 "packets_per_second": round(an.packets / elapsed, 2),
+                                 "flows_per_second": round(total / elapsed, 2),
                                  "last_job_id": job_id}
             if job_id:
                 self._jobs[job_id]["performance"] = dict(self._performance)
             self._updated_at = time.time()
-        self._emit({"type": "alerts_updated", "count": len(alert_records)})
-        return self.snapshot()
+        return {**self.snapshot(), "new_alerts": len(records), "new_flows": total}
+
+    # ---- live ----------------------------------------------------------------
+    def start_live(self, source: Any, window_s: float = 300.0, peek_s: float = 10.0,
+                   repeat_s: float = 3600.0) -> None:
+        """Feed a halfsight.sources.Source into the console until it stops."""
+        if self._live_thread and self._live_thread.is_alive():
+            raise RuntimeError("a live source is already running")
+        coverage = Coverage()
+
+        def window(flows: list[Any], now: float) -> None:
+            coverage.add(flows)
+            self._keep_flows(flows)
+            with self._lock:
+                self._windows += 1
+                self._coverage = coverage.report()
+                self._stats.update(flows=self._stats["flows"] + len(flows))
+
+        an = Analyzer(Pipeline(sensor_id=SENSOR_ID), window_s=window_s, peek_s=peek_s, repeat_s=repeat_s,
+                      on_window=window,
+                      on_alerts=lambda alerts, now: self._publish(alerts, now, source.name))
+        with self._lock:
+            self._stats = {"packets": 0, "records": 0, "flows": 0, "span_s": 0.0, "source": source.name}
+            self._live = {"source": source.name, "running": True, "error": None,
+                          "started_at": time.time(), "analyzer": an}
+
+        def work() -> None:
+            try:
+                source.run(an)
+            except Exception as exc:            # a dead sensor must not look like a quiet network
+                source.error = f"{type(exc).__name__}: {exc}"
+            with self._lock:
+                self._live.update(running=False, error=source.error, stopped_at=time.time())
+            self._emit({"type": "live_stopped", "status": source.error or "finished"})
+
+        self._live_source = source
+        self._live_thread = threading.Thread(target=work, daemon=True, name="cyclops-live")
+        self._live_thread.start()
+
+    def stop_live(self) -> None:
+        if self._live_thread and self._live_thread.is_alive():
+            self._live_source.stop()
+            self._live_thread.join(10)
+
+    def _live_status(self) -> dict[str, Any] | None:
+        if self._live is None:
+            return None
+        an = self._live["analyzer"]
+        return {**{k: v for k, v in self._live.items() if k != "analyzer"},
+                "packets": an.packets, "records": an.records, "windows": an.windows,
+                "windows_cut_short": an.cut_short, "flows_open": len(an.table.flows),
+                "clock": an.clock}
 
     def analyze_bytes(self, filename: str, payload: bytes) -> dict[str, Any]:
         suffix = Path(filename).suffix.lower() or ".pcap"
@@ -194,6 +298,7 @@ class CyclopsService:
                     "alerts": list(self._alerts), "flows": list(self._flows),
                     "evidence": list(self._evidence),
                     "incidents": list(self._incidents),
+                    "coverage": self._coverage, "live": self._live_status(),
                     "performance": dict(self._performance),
                     "ledger": self._store.summary()}
 
@@ -225,21 +330,29 @@ class CyclopsService:
                 counts[job["status"]] = counts.get(job["status"], 0) + 1
             return counts
 
+    def _detectors(self) -> list[dict[str, Any]]:
+        """What each detector has actually done, not a row of green lights."""
+        with self._lock:
+            raised = Counter(a["detector"] for a in self._alerts)
+            return [{"name": name, "looks_for": what, "windows_checked": self._windows,
+                     "alerts": raised[label]} for name, (label, what) in DETECTORS.items()]
+
     def status(self) -> dict[str, Any]:
         state = self.snapshot()
+        stats, live = state["stats"], state["live"]
+        if live and stats["source"] == live["source"]:
+            stats.update(packets=live["packets"], records=live["records"])
         return {"service": "cyclops-api", "status": "online",
                 "engine": MODEL_ID, "engine_version": MODEL_VERSION,
                 "sensor_id": state["ledger"]["sensor_id"],
-                "updated_at": state["updated_at"], "stats": state["stats"],
+                "updated_at": state["updated_at"], "stats": stats,
                 "performance": state["performance"], "jobs": self.job_counts(),
-                "metrics": {"packets_processed": state["stats"]["packets"],
-                            "flows_created": len(state["flows"]),
+                "live": live, "coverage": state["coverage"], "detectors": self._detectors(),
+                "metrics": {"packets_processed": stats["packets"],
+                            "flows_created": stats["flows"],
                             "alerts_generated": len(state["alerts"]),
                             "incidents_created": len(state["incidents"]),
                             "processing": {"packets_per_second": state["performance"]["packets_per_second"],
                                             "flows_per_second": state["performance"]["flows_per_second"]}},
-                "detectors": {"SPECTER": "online", "BABEL": "online",
-                               "FLOODLIGHT": "online", "HOURGLASS": "online",
-                               "CALIBER": "online", "WIRESEAL": "online"},
                 "storage": {"backend": self._storage.backend, "persistent": True},
                 "ledger": state["ledger"]}

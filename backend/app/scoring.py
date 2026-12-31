@@ -1,4 +1,4 @@
-"""Explainable heuristic scoring layered above calibrated detector confidence."""
+"""Explainable heuristic scoring layered above detector confidence."""
 from __future__ import annotations
 
 from typing import Any
