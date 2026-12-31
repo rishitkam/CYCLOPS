@@ -35,14 +35,13 @@ from sklearn.preprocessing import QuantileTransformer
 from eval.ctu13_extract import DATA, FAMILY
 from halfsight.forest import BLANK, Forest
 from halfsight.hostfeatures import GHOST, MIN_FLOWS, PLAIN, TRUTH
-from halfsight.triage import _log_odds
+from halfsight.triage import HELP, _log_odds, standing
 
 ROOT = Path(__file__).resolve().parents[1]
 DEV = [5, 7, 10, 11, 12]        # the recipe was chosen on these. Every other scenario was scored once
 RECIPE = "extra trees"
 DEMO = 6                        # the shipped model never sees this day or its malware (datasets/make_campus_sample.py)
 CHOSEN_ON = [4, 5, 6, 7, 8, 10, 11, 12, 13]     # the ranking rule was picked on these. 1, 2, 3 and 9 were still closed
-HELP = 0.5                      # how much "nobody answers it" counts next to the model
 FALSE_RATE = 0.002              # background host-windows we accept alerting on
 TIERS = {"plain": PLAIN, "plain+rebuilt": PLAIN + GHOST, "plain+real": PLAIN + TRUTH}
 
@@ -202,12 +201,6 @@ def report(d: dict, r: dict) -> dict:
 def line(name: str, r: dict) -> str:
     return (f"{name:28} recall {r['recall_by_family']:.3f}  AP {r['ap_by_family']:.3f}  AUC {r['auc']:.4f}  "
             f"machines {r['machines_caught']:>6}  background {r['background_alerts_per_hour']:.1f}/h")
-
-
-def standing(v: np.ndarray) -> np.ndarray:
-    """Where each machine stands among the machines around it: 0 is the lowest, 1 the highest."""
-    low, high = (np.searchsorted(np.sort(v), v, side) for side in ("left", "right"))
-    return (low + high - 1) / 2 / max(1, len(v) - 1)
 
 
 def rules(d: dict, r: dict) -> dict:

@@ -59,7 +59,18 @@ def test_the_machine_that_acts_infected_is_first_in_the_list():
         t.add_window(sum((web(f"10.0.0.{i}", 30, w * 300) for i in range(1, 20)), []) + knocking("10.0.0.66", 200, w * 300), w * 300 + 300)
     first = t.top(3)[0]
     assert (first["host"], first["place"], first["of"], first["windows"]) == ("10.0.0.66", 1, 20, 3)
-    assert first["why"] and all(isinstance(r, str) for r in first["why"])
+    assert first["unanswered"] == 200 and first["why"] and all(isinstance(r, str) for r in first["why"])
+
+
+def test_a_flooding_machine_is_not_hidden_behind_machines_with_dead_links():
+    """Everybody has a few calls that go nowhere. That alone must not decide the order."""
+    calm = [f for i in range(1, 20) for f in web(f"10.0.0.{i}", 30) + knocking(f"10.0.0.{i}", 2 + i % 3)]
+    pings = [UniFlow("10.0.0.66", "203.0.113.80", 0, 0, "ICMP", i * 0.5, i * 0.5 + 0.4, 500, data_packets=500, bytes=500_000)
+             for i in range(400)]
+    t = Triage(HomeNet(["10.0.0.0/8"]))
+    t.add_window(calm + pings, 300)
+    where = {m["host"]: m["place"] for m in t.top(20)}
+    assert where["10.0.0.66"] <= 10 and t.top(20)[-1]["place"] == 20
 
 
 def test_quiet_machines_are_counted_as_unjudged_not_as_clean():

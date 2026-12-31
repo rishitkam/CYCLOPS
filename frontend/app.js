@@ -66,11 +66,11 @@ function ranking(t) {
   if (t.judged < 3) return;
   $("first-note").textContent = `Our ${num(t.judged)} machines with enough traffic to judge, by how infected they act. An order to work through, not an accusation: somebody is always first.`;
   fill($("first"), h("table", {},
-    h("thead", {}, h("tr", {}, ["Machine", "What stands out", "Odder than"].map((c, i) => h("th", { scope: "col", class: i === 2 && "n" }, c)))),
+    h("thead", {}, h("tr", {}, ["Machine", "What stands out", "Never answered it"].map((c, i) => h("th", { scope: "col", class: i === 2 && "n" }, c)))),
     h("tbody", {}, t.machines.slice(0, 5).map(m => h("tr", {},
       h("th", { scope: "row", class: "mono" }, `${m.place}. ${m.host}`),
       h("td", { "data-label": "What stands out" }, m.why.join(", ") || "nothing in particular"),
-      h("td", { class: "n", "data-label": "Odder than" }, m.odder_than == null ? "n/a" : `${pct(m.odder_than)} of a real campus`))))));
+      h("td", { class: "n", "data-label": "Never answered it" }, m.unanswered == null ? "n/a" : `${num(Math.round(m.unanswered))} machines in 5 min`))))));
 }
 
 function setLink(kind, text) {

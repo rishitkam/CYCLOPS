@@ -1,9 +1,14 @@
 """Look here first: every machine we protect, ordered by how infected it acts.
 
 This is a ranking and not an alarm, on purpose. Tested on malware families it had never
-met, the model puts an infected machine near the top of the list but cannot tell it from
-the oddest healthy one with any certainty (eval/results/host_model.json). So it raises
+met, it puts an infected machine near the top of the list but cannot tell it from the
+oddest healthy one with any certainty (eval/results/host_model.json). So it raises
 nothing. It answers what an analyst asks at nine in the morning: which few do I open?
+
+Two things decide the order: the model, and how many machines never answered. The second
+is one plain number and finds anything that scans or spams. The model finds what it
+cannot, like a machine that floods one victim. Both are compared with the machines
+around them and not with a fixed limit, because normal is different on every network.
 
 Evidence adds up over time. One strange five minutes is a software update; a strange
 day is not.
@@ -23,6 +28,7 @@ from .records import from_uniflows
 from .types import UniFlow
 
 SLICE_S = 300.0             # what the model was trained on
+HELP = 0.5                  # weight of "never answered" next to the model (eval/train_hosts.py)
 MODEL = Path(__file__).with_name("host_model.npz")
 
 SAYS = {                    # what a measurement means, in words: (when high, when low)
@@ -64,6 +70,12 @@ SAYS = {                    # what a measurement means, in words: (when high, wh
 
 def _log_odds(p: np.ndarray) -> np.ndarray:
     return np.log((p + 0.002) / (1.002 - p))
+
+
+def standing(v: np.ndarray) -> np.ndarray:
+    """Where each machine stands among the machines around it: 0 is the lowest, 1 the highest."""
+    low, high = (np.searchsorted(np.sort(v), v, side) for side in ("left", "right"))
+    return (low + high - 1) / 2 / max(1, len(v) - 1)
 
 
 class _Host:
@@ -122,11 +134,18 @@ class Triage:
     def top(self, n: int = 10) -> List[dict]:
         """The first machines to open, with the reasons in words."""
         with self._lock:
-            order = sorted(self.hosts.items(), key=lambda kv: -kv[1].total / kv[1].windows)
-            return [{"host": ip, "place": i + 1, "of": len(order), "windows": h.windows,
+            if not self.hosts:
+                return []
+            model = np.array([h.total / h.windows for h in self.hosts.values()])
+            silent = np.array([h.why["unanswered_peers"][1] / h.windows for h in self.hosts.values()])
+            place = np.lexsort((-model, -(standing(model) + HELP * standing(silent))))
+            hosts = list(self.hosts.items())
+            order = [hosts[i] for i in place[:n]]
+            return [{"host": ip, "place": i + 1, "of": len(hosts), "windows": h.windows,
                      "score": round(h.total / h.windows, 3), "odder_than": self._percentile(h.total / h.windows),
+                     "unanswered": round(h.why["unanswered_peers"][1] / h.windows, 1),
                      "why": self._reasons(h), "last_ts": h.last}
-                    for i, (ip, h) in enumerate(order[:n])]
+                    for i, (ip, h) in enumerate(order)]
 
     def report(self, n: int = 10) -> dict:
         campus = self.model.extra.get("campus") if self.model else None
