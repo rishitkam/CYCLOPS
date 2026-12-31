@@ -41,6 +41,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEV = [5, 7, 10, 11, 12]        # the recipe was chosen on these. Every other scenario was scored once
 RECIPE = "extra trees"
 DEMO = 6                        # the shipped model never sees this day or its malware (datasets/make_campus_sample.py)
+CHOSEN_ON = [4, 5, 6, 7, 8, 10, 11, 12, 13]     # the ranking rule was picked on these. 1, 2, 3 and 9 were still closed
+HELP = 0.5                      # how much "nobody answers it" counts next to the model
 FALSE_RATE = 0.002              # background host-windows we accept alerting on
 TIERS = {"plain": PLAIN, "plain+rebuilt": PLAIN + GHOST, "plain+real": PLAIN + TRUTH}
 
@@ -202,6 +204,32 @@ def line(name: str, r: dict) -> str:
             f"machines {r['machines_caught']:>6}  background {r['background_alerts_per_hour']:.1f}/h")
 
 
+def standing(v: np.ndarray) -> np.ndarray:
+    """Where each machine stands among the machines around it: 0 is the lowest, 1 the highest."""
+    low, high = (np.searchsorted(np.sort(v), v, side) for side in ("left", "right"))
+    return (low + high - 1) / 2 / max(1, len(v) - 1)
+
+
+def rules(d: dict, r: dict) -> dict:
+    """The model, the plainest number we have, and both together, as reading orders.
+
+    The number is how many machines never answered. It finds anything that scans and nothing
+    that floods. The model is weaker on the first and far better on the second."""
+    rows, odds = r["rows"], _log_odds(r["p"])
+    silent = d["x"][rows, d["names"].index("unanswered_peers")]
+    out = {"model": {}, "unanswered": {}, "together": {}}
+    for s in np.unique(d["s"][rows]):
+        m = d["s"][rows] == s
+        hosts, back = np.unique(d["host"][rows][m], return_inverse=True)
+        bad = np.bincount(back, d["y"][rows][m] == 1) > 0
+        if not bad.any():
+            continue
+        a, b = (np.bincount(back, v[m]) / np.bincount(back) for v in (odds, silent))
+        for name, v in (("model", a), ("unanswered", b), ("together", standing(a) + HELP * standing(b))):
+            out[name][int(s)] = round(float(np.median([(v[~bad] > x).mean() + (v[~bad] == x).mean() / 2 for x in v[bad]])), 4)
+    return out
+
+
 def places(d: dict, r: dict) -> dict:
     """Pool each machine's evidence over the scenario and see where the infected ones land.
     0.10 means nine out of ten machines on campus look healthier."""
@@ -299,6 +327,14 @@ def main() -> None:
                 if got:
                     print(f"    {group:10} infected machine in the top {np.mean([v['top_share'] for v in got]):.1%}  "
                           + "  ".join(f"S{s} {v['family']} {v['top_share']:.1%}" for s, v in where.items() if (s in DEV) is want))
+            if model == RECIPE and tier == "plain+rebuilt":
+                out["rules"] = {"chosen_on": CHOSEN_ON, "help": HELP, "top_share": rules(d, r)}
+                for name, got in out["rules"]["top_share"].items():
+                    for group, want in (("chosen on", True), ("never opened", False)):
+                        v = [x for s, x in got.items() if (s in CHOSEN_ON) is want]
+                        if v:
+                            print(f"    {name:11}{group:13} top {np.mean(v):.1%}, worst {max(v):.1%}  "
+                                  + "  ".join(f"S{s} {x:.1%}" for s, x in got.items() if (s in CHOSEN_ON) is want))
             if model == RECIPE:
                 out[tier] = {k: rep[k] for k in ("auc", "ap_by_family", "recall_by_family", "machines_caught", "background_alerts_per_hour")} | {
                     "places": where, "scenarios": rep["scenarios"]}
