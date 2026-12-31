@@ -200,3 +200,49 @@ def test_a_dead_sensor_does_not_look_like_a_quiet_network(state):
     app.service._live_thread.join(5)
     live = app.service.status()["live"]
     assert not live["running"] and "cable fell out" in live["error"]
+
+
+def two_way(tmp_path):
+    """Three downloads, both directions, with a delayed-ACK client."""
+    from halfsight.types import FLAG_ACK, FLAG_PSH, FLAG_SYN, Packet
+    out = []
+    for c, size in enumerate((50_000, 7_300, 900)):
+        t, me, you = 100.0 + c, ("10.0.0.5", "198.51.100.9", 4000 + c, 443), ("198.51.100.9", "10.0.0.5", 443, 4000 + c)
+        out += [Packet(t, *me, "TCP", 0, tcp_flags=FLAG_SYN, tcp_seq=10),
+                Packet(t + .02, *you, "TCP", 0, tcp_flags=FLAG_SYN | FLAG_ACK, tcp_seq=500, tcp_ack=11),
+                Packet(t + .0201, *me, "TCP", 0, tcp_flags=FLAG_ACK, tcp_seq=11, tcp_ack=501),
+                Packet(t + .021, *me, "TCP", 300, tcp_flags=FLAG_ACK | FLAG_PSH, tcp_seq=11, tcp_ack=501)]
+        sent = 0
+        while sent < size:
+            n = min(1400, size - sent)
+            out.append(Packet(t + .05 + sent / 1e6, *you, "TCP", n, tcp_flags=FLAG_ACK, tcp_seq=501 + sent, tcp_ack=311))
+            sent += n
+            out.append(Packet(t + .0501 + sent / 1e6, *me, "TCP", 0, tcp_flags=FLAG_ACK, tcp_seq=311, tcp_ack=501 + sent))
+    path = tmp_path / "both.pcap"
+    write_pcap(str(path), sorted(out, key=lambda p: p.ts))
+    return path
+
+
+def test_cover_one_eye_commits_before_it_reveals(state):
+    app = boot()
+    with TestClient(app.app) as c:
+        with open(two_way(state), "rb") as f:
+            r = c.post("/api/eye", files={"file": ("both.pcap", f)}, data={"keep": "caller"})
+        assert r.status_code == 200, r.text
+        r = r.json()
+        assert [x["rebuilt"] for x in r["connections"]] == [50_000, 7_300, 900]
+        assert not any("real" in key for x in r["connections"] for key in x)       # no peeking
+        sealed = c.get(f"/api/evidence/{r['evidence_id']}/proof").json()
+        assert [x[-1] for x in json.loads(sealed["payload"])["alert"]["connections"]] == [50_000, 7_300, 900]
+        t = c.get(f"/api/eye/{r['id']}/truth").json()
+        assert t["exact"] == 3 and t["real_bytes"] == t["rebuilt_bytes"] == 58_200
+        assert abs(t["connections"][0]["rtt_ms"] - 20.1) < 0.2 and abs(t["connections"][0]["real_rtt_ms"] - 20) < 0.2
+
+
+def test_samples_cannot_be_used_to_read_other_files(state):
+    app = boot()
+    with TestClient(app.app) as c:
+        for name in ("../../README.md", "/etc/passwd", "nope.pcap"):
+            assert c.post("/api/eye", data={"sample": name}).status_code == 404
+        assert c.post("/api/samples/..%2F..%2FREADME.md/analyze").status_code in (404, 405)
+        assert c.get("/api/eye/unknown/truth").status_code == 404

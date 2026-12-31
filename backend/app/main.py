@@ -5,10 +5,12 @@ import asyncio
 import os
 import tempfile
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile, WebSocket
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
+from . import eye
 from .service import CyclopsService
 
 app = FastAPI(title="CYCLOPS API", version="0.5.0", docs_url=None, redoc_url=None,
@@ -17,6 +19,8 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000",
                     "http://127.0.0.1:3000"], allow_credentials=False,
                     allow_methods=["GET", "POST"], allow_headers=["*"])
 service = CyclopsService()
+demo = eye.EyeDemo(service.store)
+MAX_UPLOAD = int(os.getenv("CYCLOPS_MAX_UPLOAD_BYTES", str(1024 * 1024 * 1024)))
 
 # Second lock on the same door: even if some markup slips past the escaping, the
 # browser will not run inline scripts or talk to any other host.
@@ -133,41 +137,73 @@ def get_metrics():
     return service.status()["metrics"]
 
 
-@app.post("/api/pcap/upload")
-async def upload_pcap(file: UploadFile = File(...)):
-    filename = file.filename or "capture.pcap"
-    if not filename.lower().endswith((".pcap", ".pcapng")):
-        raise HTTPException(status_code=415,
-                            detail="only .pcap and .pcapng files are supported")
-    max_bytes = int(os.getenv("CYCLOPS_MAX_UPLOAD_BYTES", str(1024 * 1024 * 1024)))
-    suffix = os.path.splitext(filename)[1].lower()
-    temp_path = None
-    try:
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as capture:
-            temp_path = capture.name
+async def _save(file: UploadFile, limit: int) -> tuple[str, str]:
+    """Upload to a temporary file. Returns (path, name); the caller deletes the file."""
+    name = os.path.basename(file.filename or "capture.pcap")
+    if not name.lower().endswith((".pcap", ".pcapng")):
+        raise HTTPException(415, "only .pcap and .pcapng files are supported")
+    with tempfile.NamedTemporaryFile(suffix=os.path.splitext(name)[1].lower(), delete=False) as out:
+        try:
             total = 0
             while chunk := await file.read(1024 * 1024):
                 total += len(chunk)
-                if total > max_bytes:
-                    raise HTTPException(status_code=413, detail="capture exceeds upload limit")
-                capture.write(chunk)
-        if total == 0:
-            raise HTTPException(status_code=400, detail="uploaded capture is empty")
-        job_id = service.submit_file(temp_path, filename)
-        temp_path = None
-        return JSONResponse(status_code=202,
-                            content={"job_id": job_id, "status": "queued"})
-    except HTTPException:
-        raise
-    except OSError as exc:
-        raise HTTPException(status_code=500,
-                            detail=f"capture could not be saved: {exc}") from exc
+                if total > limit:
+                    raise HTTPException(413, "capture exceeds upload limit")
+                out.write(chunk)
+            if not total:
+                raise HTTPException(400, "uploaded capture is empty")
+        except BaseException:
+            os.unlink(out.name)
+            raise
+    return out.name, name
+
+
+@app.post("/api/pcap/upload")
+async def upload_pcap(file: UploadFile = File(...)):
+    path, name = await _save(file, MAX_UPLOAD)
+    return JSONResponse(status_code=202, content={"job_id": service.submit_file(path, name),
+                                                  "status": "queued"})
+
+
+@app.get("/api/samples")
+def get_samples():
+    return {"samples": eye.samples()}
+
+
+@app.post("/api/samples/{name}/analyze", status_code=202)
+def analyze_sample(name: str):
+    path = eye.sample_path(name)
+    if path is None:
+        raise HTTPException(404, "no such sample")
+    return {"job_id": service.submit_file(str(path), name, keep=True), "status": "queued"}
+
+
+@app.post("/api/eye")
+async def cover_one_eye(file: UploadFile | None = File(None), sample: str = Form(""),
+                        keep: str = Form("caller", pattern="^(caller|server)$")):
+    """Hide half of a two-way capture and rebuild it. The truth is a separate request."""
+    if file is not None:
+        path, name = await _save(file, min(MAX_UPLOAD, 200 * 1024 * 1024))
+    else:
+        found = eye.sample_path(sample)
+        if found is None:
+            raise HTTPException(404, "no such sample")
+        path, name = str(found), sample
+    try:
+        return await run_in_threadpool(demo.cover, path, name, keep)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     finally:
-        if temp_path:
-            try:
-                os.unlink(temp_path)
-            except FileNotFoundError:
-                pass
+        if file is not None:
+            os.unlink(path)
+
+
+@app.get("/api/eye/{demo_id}/truth")
+def uncover(demo_id: str):
+    truth = demo.truth(demo_id)
+    if truth is None:
+        raise HTTPException(404, "that demo is no longer in memory, run it again")
+    return truth
 
 
 @app.get("/api/jobs/{job_id}")

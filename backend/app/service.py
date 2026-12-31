@@ -18,6 +18,7 @@ sys.path.insert(0, str(ENGINE_ROOT))
 
 from halfsight.analyzer import Analyzer  # noqa: E402
 from halfsight.coverage import Coverage  # noqa: E402
+from halfsight.home import HomeNet  # noqa: E402
 from halfsight.pcap import read_pcap  # noqa: E402
 from halfsight.pipeline import MODEL_ID, MODEL_VERSION, Pipeline  # noqa: E402
 from .correlation import correlate  # noqa: E402
@@ -115,7 +116,12 @@ class CyclopsService:
         with self._lock:
             self._subscribers.discard(subscriber)
 
-    def submit_file(self, path: str, source: str) -> str:
+    @property
+    def store(self) -> EvidenceStore:
+        return self._store
+
+    def submit_file(self, path: str, source: str, keep: bool = False) -> str:
+        """Queue a capture. The file is deleted afterwards unless `keep`."""
         job_id = f"pcap_{uuid.uuid4().hex[:10]}"
         with self._lock:
             self._jobs[job_id] = {"job_id": job_id, "status": "queued",
@@ -124,7 +130,7 @@ class CyclopsService:
                                   "created_at": time.time(), "error": None}
             self._storage.upsert_job(self._jobs[job_id])
         self._emit({"type": "job_queued", "job_id": job_id, "status": "queued"})
-        self._executor.submit(self._run_job, job_id, path, source)
+        self._executor.submit(self._run_job, job_id, path, source, keep)
         return job_id
 
     def _set_job(self, job_id: str, **updates: Any) -> None:
@@ -133,7 +139,7 @@ class CyclopsService:
                 self._jobs[job_id].update(updates)
                 self._storage.upsert_job(self._jobs[job_id])
 
-    def _run_job(self, job_id: str, path: str, source: str) -> None:
+    def _run_job(self, job_id: str, path: str, source: str, keep: bool) -> None:
         self._set_job(job_id, status="processing", progress=5)
         try:
             result = self.analyze_file(path, source=source, job_id=job_id)
@@ -151,10 +157,8 @@ class CyclopsService:
             self._emit({"type": "job_failed", "job_id": job_id,
                         "status": "failed", "error": str(exc)})
         finally:
-            try:
-                os.unlink(path)
-            except FileNotFoundError:
-                pass
+            if not keep:
+                Path(path).unlink(missing_ok=True)
 
     def job(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
@@ -347,6 +351,7 @@ class CyclopsService:
                 "sensor_id": state["ledger"]["sensor_id"],
                 "updated_at": state["updated_at"], "stats": stats,
                 "performance": state["performance"], "jobs": self.job_counts(),
+                "home": [str(n) for n in HomeNet().configured],
                 "live": live, "coverage": state["coverage"], "detectors": self._detectors(),
                 "metrics": {"packets_processed": stats["packets"],
                             "flows_created": stats["flows"],

@@ -242,24 +242,38 @@
       "note": "real Hancitor + Cobalt Strike, beacon and TLS C2",
       "top": {
         "ts": 1620944097.979298,
-        "detector": "beaconing",
-        "threat": "c2_beaconing",
+        "detector": "veil",
+        "threat": "encrypted_c2",
         "severity": "critical",
-        "confidence": 0.9987,
-        "flow_key": "10.0.0.101->95.47.161.162",
-        "title": "C2 beacon 10.0.0.101 -> 95.47.161.162 every ~120.547s (jitter 0.0%)",
+        "confidence": 0.9707,
+        "flow_key": "10.0.0.101->103.207.42.11",
+        "title": "Encrypted C2 pattern 10.0.0.101 -> 103.207.42.11:443, 19 sessions",
         "evidence": {
-          "rayleigh_R": 0.9997,
-          "false_alarm_prob": "4.22e-03",
-          "interval_regularity": 0.9998,
-          "size_regularity": 1.0,
-          "cycles_observed": 8.0,
-          "median_interval_s": 120.438,
-          "period_s": 120.547,
-          "jitter_pct": 0.0,
-          "seen_from": "client side"
+          "sessions": 19,
+          "server_name": null,
+          "ja4": "t12i190600_d83cc789557e_2dae41c691ec",
+          "ja3": "51c64c77e60f3980eea90869b68c58a8",
+          "typical_request_bytes": 638,
+          "typical_reply_bytes": 317,
+          "median_gap_s": 60.6,
+          "mean_gap_s": 57.3,
+          "who": [
+            "no server name",
+            "software seen talking to this server only"
+          ],
+          "how": [
+            "identical request sizes",
+            "identical reply sizes (rebuilt from ACKs)",
+            "clockwork timing"
+          ]
         },
-        "contributions": {}
+        "contributions": {
+          "no server name": 1.5,
+          "software seen talking to this server only": 1.0,
+          "identical request sizes": 1.5,
+          "identical reply sizes (rebuilt from ACKs)": 1.0,
+          "clockwork timing": 1.5
+        }
       }
     }
   ]
