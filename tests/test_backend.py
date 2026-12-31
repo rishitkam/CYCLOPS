@@ -273,6 +273,10 @@ def test_the_ranking_reaches_the_console_and_raises_nothing(state):
         assert c.get("/api/status").json()["triage"]["judged"] == 0
         upload(c, state / "lan.pcap")
         t = c.get("/api/status").json()["triage"]
+        assert c.get("/api/alerts").status_code == 200
+    with TestClient(boot().app) as c:                               # a restart does not blank the console
+        after = c.get("/api/status").json()
+        assert after["triage"] == t and after["stats"]["source"] == "lab.pcap"
     assert t["judged"] == 9 and [m["place"] for m in t["machines"]] == list(range(1, 10))
     assert not any(a["detector"] == "triage" for a in app.service.snapshot()["alerts"])
 

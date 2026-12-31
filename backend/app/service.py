@@ -73,6 +73,11 @@ class CyclopsService:
         self._live_thread: threading.Thread | None = None
         self._live_source: Any = None
         self._updated_at = time.time()
+        self._remembered: dict[str, Any] | None = None      # the ranking as it stood before a restart
+        latest = self._storage.load_record("latest", "latest")
+        if latest:
+            self._stats, self._coverage = latest["stats"], latest["coverage"]
+            self._remembered, self._windows = latest["triage"], latest["windows"]
         self._alerts = sorted(self._storage.load_records("alerts"), key=self._newest)[:MAX_ALERTS_SHOWN]
         self._flows = self._storage.load_records("flows")
         self._evidence = sorted(self._storage.load_records("evidence"), key=self._newest)[:MAX_ALERTS_SHOWN]
@@ -193,6 +198,13 @@ class CyclopsService:
                         "top": max(news, key=lambda r: r["confidence"])["title"]})
         return records
 
+    def _remember(self) -> None:
+        """What the console shows besides alerts, so a restart does not blank it."""
+        with self._lock:
+            now = {"id": "latest", "stats": self._stats, "coverage": self._coverage,
+                   "triage": self._triage.report(), "windows": self._windows}
+        self._storage.replace_records("latest", [now], "id")
+
     def _keep_flows(self, flows: list[Any]) -> None:
         records: dict[str, dict[str, Any]] = {}
         for f in heapq.nlargest(MAX_FLOWS_SHOWN, flows, key=lambda f: f.bytes):
@@ -238,7 +250,7 @@ class CyclopsService:
             self._storage.replace_records("flows", self._flows, "id")
             self._windows += an.windows
             self._coverage = coverage.report()
-            self._triage = an.triage
+            self._triage, self._remembered = an.triage, None
             self._stats = {"packets": an.packets, "records": an.records, "flows": total,
                            "span_s": round(an.clock - (an.first_ts or 0.0), 2), "source": capture}
             self._performance = {"processing_seconds": round(elapsed, 4),
@@ -248,6 +260,7 @@ class CyclopsService:
             if job_id:
                 self._jobs[job_id]["performance"] = dict(self._performance)
             self._updated_at = time.time()
+        self._remember()
         return {**self.snapshot(), "new_alerts": len(records), "new_flows": total}
 
     # ---- live ----------------------------------------------------------------
@@ -264,14 +277,15 @@ class CyclopsService:
             with self._lock:
                 self._windows += 1
                 self._coverage = coverage.report()
-                self._stats.update(flows=self._stats["flows"] + len(flows))
+                self._stats.update(flows=self._stats["flows"] + len(flows), packets=an.packets, records=an.records)
+            self._remember()
 
         an = Analyzer(Pipeline(sensor_id=SENSOR_ID), window_s=window_s, peek_s=peek_s, repeat_s=repeat_s,
                       on_window=window, triage=Triage(),
                       on_alerts=lambda alerts, now: self._publish(alerts, now, source.name))
         with self._lock:
             self._stats = {"packets": 0, "records": 0, "flows": 0, "span_s": 0.0, "source": source.name}
-            self._triage = an.triage
+            self._triage, self._remembered = an.triage, None
             self._live = {"source": source.name, "running": True, "error": None,
                           "started_at": time.time(), "analyzer": an}
 
@@ -369,7 +383,7 @@ class CyclopsService:
                 "sensor_id": state["ledger"]["sensor_id"],
                 "updated_at": state["updated_at"], "stats": stats,
                 "performance": state["performance"], "jobs": self.job_counts(),
-                "home": [str(n) for n in HomeNet().configured], "triage": self._triage.report(),
+                "home": [str(n) for n in HomeNet().configured], "triage": self._remembered or self._triage.report(),
                 "live": live, "coverage": state["coverage"], "detectors": self._detectors(),
                 "metrics": {"packets_processed": stats["packets"],
                             "flows_created": stats["flows"],
