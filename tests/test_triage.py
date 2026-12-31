@@ -1,4 +1,6 @@
 """The host model: numpy only, same answers as scikit-learn, and it never raises an alarm."""
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -106,3 +108,12 @@ def test_home_can_be_set_on_the_command_line(capsys, monkeypatch):
     monkeypatch.setenv("CYCLOPS_HOME", "")
     assert cli.main(["replay", "nothing.pcap", "--home", "10.0.0.0/99"]) == 2
     assert "10.0.0.0/99" in capsys.readouterr().err
+
+
+def test_one_infected_machine_in_a_real_campus():
+    """15 real minutes of a university. The model never saw this day or this malware."""
+    from halfsight.ingest import run
+    r = run(str(Path(__file__).parents[1] / "pcaps/real/campus-one-infected.pcap"))
+    loud = [a.title for a in r["alerts"] if a.severity in ("high", "critical")]
+    assert len(loud) == 1 and loud[0].startswith("10.32.87.98 tried 236 machines")
+    assert r["triage"]["machines"][0]["host"] == "10.32.87.98" and r["triage"]["judged"] > 80

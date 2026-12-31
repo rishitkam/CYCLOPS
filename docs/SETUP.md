@@ -22,10 +22,12 @@ That makes one-way traffic with every attack in it, finds them, seals the eviden
 edits one byte and shows that the edit is noticed.
 
 ```bash
-python -m eval.make_pcaps
-cyclops scan pcaps/mixed.pcap
+cyclops scan pcaps/real/campus-one-infected.pcap
 cyclops serve
 ```
+
+That capture is 15 minutes of a real university (CTU-13, addresses swapped, headers only).
+One of its machines is infected. The answer is in the text file next to it.
 
 The console is at http://localhost:8000. Drop a capture on it, or press one of the samples.
 
@@ -51,7 +53,7 @@ of git.
 python datasets/fetch_ctu13.py 5 7 11    # CTU-13: a real campus. Leave the numbers out for all 13 days
 python datasets/fetch_mcfp.py            # 159 malware captures, 62 families
 ./datasets/fetch_datasets.sh             # domain names: 25 malware families, and a million real sites
-python datasets/make_campus_sample.py    # the 288-machine demo, needs CTU-13 day 6
+python datasets/make_campus_sample.py    # rebuilds the campus capture above, needs CTU-13 day 6
 ```
 
 | To redo | Run |

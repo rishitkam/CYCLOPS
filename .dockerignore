@@ -5,7 +5,10 @@
 .github/
 .venv/
 venv/
-pcaps/
+pcaps/*
+!pcaps/real/
+pcaps/real/*
+!pcaps/real/campus-one-infected.*
 datasets/
 product/
 *.md

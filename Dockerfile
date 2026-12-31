@@ -11,6 +11,7 @@ COPY halfsight/ ./halfsight/
 COPY backend/ ./backend/
 COPY frontend/ ./frontend/
 COPY eval/results/ ./eval/results/
+COPY pcaps/real/ ./pcaps/real/
 
 RUN pip install --no-cache-dir -r backend/requirements.txt
 

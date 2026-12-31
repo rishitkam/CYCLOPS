@@ -15,6 +15,7 @@ pcaps/*
 !pcaps/real/
 pcaps/real/*
 !pcaps/real/fetch_real_captures.sh
+!pcaps/real/campus-one-infected.*
 
 # datasets are re-downloadable: keep the scripts, not gigabytes
 datasets/*
