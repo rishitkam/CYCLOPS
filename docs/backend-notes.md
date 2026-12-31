@@ -1,5 +1,8 @@
 # Backend Contribution
 
+> Kept as history. It describes the project as it was in September 2026. For how things work now,
+> start at the [README](../README.md), then [engine.md](engine.md) and [progress.md](progress.md).
+
 ## Branch
 
 ```text

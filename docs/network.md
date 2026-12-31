@@ -105,5 +105,5 @@ The focused test suite covers:
 Run it from the repo root:
 
 ```bash
-python -m unittest discover -s tests -v
+python3 -m pytest -q tests/test_replay.py
 ```

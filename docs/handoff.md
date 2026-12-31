@@ -1,5 +1,8 @@
 # HANDOFF — CYCLOPS (SIH 2026 · PS 26145)
 
+> Kept as history. It describes the project as it was in September 2026. For how things work now,
+> start at the [README](../README.md), then [engine.md](engine.md) and [progress.md](progress.md).
+
 Read this to pick up the project cold. Pair it with `decisions.md` (why) and
 `progress.md` (what's done / next). Keep it updated when files or URLs change.
 
