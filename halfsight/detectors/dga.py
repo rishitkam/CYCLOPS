@@ -21,8 +21,13 @@ feature contributions so an analyst sees *why* a domain was flagged.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from functools import lru_cache
+from pathlib import Path
+from typing import Optional, Tuple
+import json
 import math
+
+import numpy as np
 
 from ..domains import registrable_label
 from ..types import shannon_entropy
@@ -49,6 +54,7 @@ _COMMON_WORDS = set(
 )
 
 VOWELS = set("aeiou")
+ODD_REAL_NAMES = 0.03       # when we cannot tell how odd a name is: more than any country's real names get misread
 
 
 @dataclass
@@ -59,6 +65,22 @@ class DGAResult:
     family_hint: str            # 'arithmetic/hash' | 'dictionary' | 'benign'
     features: dict
     contributions: dict
+    rarity: float = ODD_REAL_NAMES      # share of real names that look at least this machine-made
+
+
+@lru_cache(maxsize=1)
+def _real_names() -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    """Model score -> share of real domain names scoring that high (eval/name_rarity.py)."""
+    path = Path(__file__).resolve().parents[1] / "name_rarity.json"
+    if not path.exists():
+        return None
+    d = json.loads(path.read_text())
+    return np.array(d["score"]), np.log(d["share"])
+
+
+def rarity(score: float) -> float:
+    table = _real_names()
+    return ODD_REAL_NAMES if table is None else float(np.exp(np.interp(score, *table)))
 
 
 class DGAClassifier:
@@ -153,10 +175,11 @@ class DGAClassifier:
         # heuristic. The heuristic's per-feature contributions are kept either way
         # as human-readable evidence for the alert card.
         if self.model is not None:
-            prob = self.model.prob(qname)
+            z = self.model.logit(qname)
+            prob, rare = self.model.prob(qname), rarity(z)
             is_dga = prob >= self.model.threshold
         else:
-            prob = heur_prob
+            prob, rare = heur_prob, ODD_REAL_NAMES
             is_dga = prob >= self.threshold
 
         if f["dict_word_hits"] >= 3 and f["englishness"] > 0.4:
@@ -171,4 +194,4 @@ class DGAClassifier:
         tot = sum(pos.values()) or 1.0
         contributions = {k: round(v / tot, 3) for k, v in sorted(pos.items(), key=lambda kv: -kv[1])}
 
-        return DGAResult(qname, round(prob, 4), is_dga, family, f, contributions)
+        return DGAResult(qname, round(prob, 4), is_dga, family, f, contributions, rare)

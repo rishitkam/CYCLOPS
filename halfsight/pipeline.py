@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 import hashlib
+import math
 
 from .types import Packet, UniFlow, Alert
 from .domains import is_local_name, registrable_domain, registrable_label
@@ -34,6 +35,14 @@ WEB_PORTS = frozenset((80, 443, 8080, 8443))
 POPULAR = 3                 # this many of our machines on a clock with one server: it is a service
 MAX_CLOCKS = 4              # periodic servers per machine before we stop listing them singly
 MAX_EVIDENCE_HASHES = 256   # packet hashes sealed per alert
+
+
+def by_luck(hits: int, tries: int, rate: float) -> float:
+    """Chance of at least `hits` out of `tries` when each happens at `rate`."""
+    def log_p(k: int) -> float:
+        return (math.lgamma(tries + 1) - math.lgamma(k + 1) - math.lgamma(tries - k + 1)
+                + k * math.log(rate) + (tries - k) * math.log1p(-rate))
+    return min(1.0, sum(math.exp(log_p(k)) for k in range(hits, min(tries, hits + 200) + 1)))
 
 
 def severity_for(conf: float) -> str:
@@ -333,6 +342,7 @@ class Pipeline:
         # of names, and hundreds of alerts would bury the one line that matters.
         by_host: Dict[str, dict] = {}
         verdicts: Dict[str, object] = {}
+        asked: Dict[str, set] = {}
         for f in flows:
             for q in f.dns_qnames:
                 if is_local_name(q) or self._registrable(q) in skip_dga:
@@ -341,6 +351,7 @@ class Pipeline:
                 d = verdicts.get(lbl)
                 if d is None:
                     d = verdicts[lbl] = self.dga.score(q)
+                asked.setdefault(f.src_ip, set()).add(lbl)
                 if d.is_dga:
                     h = by_host.setdefault(f.src_ip, {"names": {}, "flows": []})
                     if lbl not in h["names"]:
@@ -348,13 +359,19 @@ class Pipeline:
                     h["flows"].append(f)
         for src, h in by_host.items():
             found = sorted(h["names"].values(), key=lambda d: -d.prob_dga)
-            top, n = found[0], len(found)
-            # one odd name can be a CDN or a typo; several from one machine cannot
-            conf = round(top.prob_dga * {1: 0.6, 2: 0.8}.get(n, 1.0), 4)
-            ev = {"domains_flagged": n, "examples": [d.label for d in found[:10]],
-                  "family_hint": top.family_hint, **top.features}
+            top, n, names = found[0], len(found), len(asked[src])
+            # The model misreads one real name in a hundred, so whoever visits enough sites
+            # collects a few. What counts is more, or odder, names than luck hands out. A campus
+            # rolls these dice thousands of times an hour, hence the small numbers.
+            odd = sorted(d.rarity for d in found)
+            luck = min(1.0, n * min(by_luck(k, names, r) for k, r in enumerate(odd, 1)))
+            if luck > 1e-2:
+                continue
+            conf = round(top.prob_dga * (1.0 if luck < 1e-6 else 0.6 if luck < 1e-4 else 0.4), 4)
+            ev = {"domains_flagged": n, "names_looked_up": names, "chance_by_luck": float(f"{luck:.2g}"),
+                  "examples": [d.label for d in found[:10]], "family_hint": top.family_hint, **top.features}
             a = Alert(now, "dga", "dga_domain", severity_for(conf), conf, f"{src}->DNS",
-                      f"{src} looked up {n} machine-made domain{'s' * (n > 1)}, e.g. {top.label}",
+                      f"{src} looked up {n} machine-made domain{'s' * (n > 1)} among {names}, e.g. {top.label}",
                       evidence=ev, contributions=top.contributions)
             alerts.append(self._emit(a, h["flows"][0], ev, now, h["flows"]))
 

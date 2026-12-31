@@ -92,12 +92,12 @@ class DGAModel:
         h = h + stats @ self.W1[self.dim:self.dim + N_STAT] + self.b1
         return np.maximum(0.0, h)
 
-    def prob(self, domain: str) -> float:
+    def logit(self, domain: str) -> float:
         label = registrable_label(domain)
-        if len(label) < 4:
-            return 0.0
-        z = float(self._hidden(label) @ self.W2 + self.b2)
-        return 1.0 / (1.0 + np.exp(-z))
+        return float(self._hidden(label) @ self.W2 + self.b2) if len(label) >= 4 else -np.inf
+
+    def prob(self, domain: str) -> float:
+        return float(1.0 / (1.0 + np.exp(-self.logit(domain))))
 
     def is_dga(self, domain: str) -> bool:
         return self.prob(domain) >= self.threshold

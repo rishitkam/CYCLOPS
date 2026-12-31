@@ -60,3 +60,18 @@ def test_exotic_qtypes(qtype, exotic):
     qn = [f"h{i}.x.net" for i in range(20)]
     r = DNSTunnelDetector().analyze("x.net", qn, [qtype] * 20, 30.0)
     assert r.features["exotic_qtype_ratio"] == exotic
+
+
+def test_an_afternoon_of_browsing_is_not_an_infection():
+    """One real name in a hundred looks machine-made. Visiting many sites must not add up to an alarm."""
+    from eval.name_rarity import machine
+    plain = [f"{a}{b}.com" for a in ("green", "river", "happy", "metro", "royal", "sunny", "delhi", "north", "smart", "urban")
+             for b in ("travels", "kitchen", "motors", "books", "clinic", "garden", "school", "sports", "bakery", "studio")]
+    assert machine(plain + ["semnicneposilejte.cz", "crwdcntrl.net"]) == "nothing"
+
+
+def test_a_burst_of_machine_made_names_is_loud_even_between_real_ones():
+    from eval.name_rarity import machine
+    made = ["hldorpxdaaxshby.com", "jfknphnhvuswl.net", "ycmrkcplnxrabu.org", "tvrstrynyvwstrtve.com", "wqerveybrstyhcerveantbe.com",
+            "xk4mz9qp2vw7bnrt.co.in"]
+    assert machine(made + [f"ministry{i}.gov.in" for i in range(10)]) == "loud"

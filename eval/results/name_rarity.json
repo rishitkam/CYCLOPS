@@ -1,0 +1,82 @@
+{
+ "real_names_in_table": 84877,
+ "browsing": {
+  "20": {
+   "loud": 0,
+   "quiet": 5,
+   "nothing": 195
+  },
+  "100": {
+   "loud": 0,
+   "quiet": 2,
+   "nothing": 198
+  },
+  "300": {
+   "loud": 0,
+   "quiet": 4,
+   "nothing": 196
+  },
+  "1000": {
+   "loud": 0,
+   "quiet": 2,
+   "nothing": 198
+  }
+ },
+ "infected": {
+  "5": {
+   "loud": 0.266,
+   "noticed": 0.756,
+   "weak": [
+    "conficker",
+    "cryptolocker",
+    "fobber",
+    "gozi",
+    "kraken",
+    "matsnu",
+    "necurs",
+    "nymaim",
+    "pushdo",
+    "pykspa",
+    "qadars",
+    "ramnit",
+    "rovnix",
+    "simda",
+    "suppobox",
+    "symmi",
+    "tinba",
+    "vawtrak"
+   ]
+  },
+  "10": {
+   "loud": 0.646,
+   "noticed": 0.886,
+   "weak": [
+    "conficker",
+    "gozi",
+    "kraken",
+    "matsnu",
+    "nymaim",
+    "pushdo",
+    "simda",
+    "suppobox",
+    "vawtrak"
+   ]
+  },
+  "25": {
+   "loud": 0.884,
+   "noticed": 0.95,
+   "weak": [
+    "conficker",
+    "nymaim",
+    "suppobox"
+   ]
+  },
+  "50": {
+   "loud": 0.944,
+   "noticed": 0.976,
+   "weak": [
+    "nymaim"
+   ]
+  }
+ }
+}
