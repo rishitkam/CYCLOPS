@@ -156,3 +156,57 @@ def test_a_udp_server_answering_many_clients_is_not_a_scanner():
     scan = [Packet(i * 0.1, "192.0.2.2", "192.0.2.3", 9955, 20 + i, "UDP", 32) for i in range(500)]
     assert _alerts(replies) == []
     assert "port_scan" in {a.threat for a in _alerts(scan)}
+
+
+# ---- false alarms seen on the CTU campus traffic --------------------------------
+def _calls(times, dst="198.51.100.9", dport=80, size=600, src="10.0.0.5", first_port=40000):
+    from halfsight.types import FLAG_ACK, FLAG_PSH, FLAG_SYN, Packet
+    out = []
+    for i, t in enumerate(times):
+        out.append(Packet(t, src, dst, first_port + i, dport, "TCP", 0, tcp_flags=FLAG_SYN, tcp_seq=1))
+        out.append(Packet(t + 0.05, src, dst, first_port + i, dport, "TCP", size,
+                          tcp_flags=FLAG_ACK | FLAG_PSH, tcp_seq=2, tcp_ack=1))
+    return out
+
+
+def test_a_few_page_loads_with_many_sockets_are_not_a_beacon():
+    import random
+    r = random.Random(4)
+    loads = [3, 41, 58, 97, 160, 171, 240, 289]
+    found = _alerts(_calls(sorted(t + r.uniform(0, 0.8) for t in loads for _ in range(12))))
+    assert found == []
+
+
+def test_a_clock_alone_is_a_hint_and_a_clock_nobody_answers_is_more():
+    from halfsight.types import FLAG_SYN, Packet
+    polled = _alerts(_calls([60.0 * i for i in range(20)]))
+    dead = _alerts([Packet(60.0 * i, "10.0.0.5", "198.51.100.9", 40000 + i, 4444, "TCP", 0,
+                           tcp_flags=FLAG_SYN) for i in range(20)])
+    assert [a.severity for a in polled] == ["low"]
+    assert dead[0].severity == "medium" and "nobody ever answers" in dead[0].contributions
+
+
+def test_a_machine_with_many_clocks_is_one_finding():
+    pkts = [p for k in range(30) for p in _calls([k + 60.0 * i for i in range(20)], dst=f"198.51.100.{k + 1}",
+                                                 dport=6881, first_port=20000 + 50 * k)]
+    found = _alerts(sorted(pkts, key=lambda p: p.ts))
+    assert sum(a.threat == "many_clocks" for a in found) >= 1
+    assert sum(a.threat == "c2_beaconing" for a in found) <= 4
+
+
+def test_home_network_setting_decides_who_can_call_home():
+    from halfsight import FlowTable, Pipeline
+    from halfsight.home import HomeNet
+    ft = FlowTable()
+    for p in _calls([60.0 * i for i in range(20)], src="147.32.84.5", dst="147.32.80.9"):
+        ft.ingest(p)
+    assert Pipeline(home=HomeNet([])).run_window(ft.snapshot(), 9999.0)
+    assert Pipeline(home=HomeNet(["147.32.0.0/16"])).run_window(ft.snapshot(), 9999.0) == []
+
+
+def test_one_browser_opening_a_page_is_not_a_syn_flood():
+    from halfsight import FlowTable, Pipeline
+    ft = FlowTable()
+    for p in _calls([i * 0.015 for i in range(60)]):
+        ft.ingest(p)
+    assert Pipeline().run_window(ft.snapshot(), 2.0, urgent=True) == []

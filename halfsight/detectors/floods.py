@@ -40,6 +40,9 @@ _AMPLIFIER_PORTS = {
 }
 
 
+MIN_FLOOD_SYNS = 100        # one page load can open 50 connections in a second
+
+
 @dataclass
 class FloodResult:
     dst_ip: str
@@ -145,7 +148,7 @@ class FloodSlowlorisDetector:
 
         # ---- SYN flood -----------------------------------------------------
         syn_rate, syn_flows = self._peak_flag_flows(flows, "syn", span, w)
-        if syn_flows and syn_rate >= self.syn_rate_thr:
+        if sum(f.syn for f in syn_flows) >= MIN_FLOOD_SYNS and syn_rate >= self.syn_rate_thr:
             syn_srcs = [f.src_ip for f in syn_flows]
             syn_entropy = _ip_entropy(syn_srcs)
             liveness = [self.hf.estimate(f).liveness_score for f in syn_flows]
@@ -262,11 +265,12 @@ class FloodSlowlorisDetector:
 
         # ---- Slowloris -----------------------------------------------------
         web = [f for f in flows if f.dst_port in (80, 443, 8080, 8443) and f.proto == "TCP"]
-        # Slowloris holds connections open with a trickle of real bytes. A client retrying
-        # a dead server also makes many slow flows, but they never carry a byte.
+        # Slowloris feeds each connection a few header bytes at a time. An idle keep-alive
+        # connection is just as slow but sent whole requests; a client retrying a dead
+        # server never carries a byte.
         slow = [f for f in web
                 if f.duration > 8.0 and 0 < f.byte_rate < 40.0 and
-                (f.http_partial_count > 0 or (f.packets > 3 and f.mean_pkt_size < 80))]
+                f.data_packets >= 3 and f.bytes / f.data_packets < 100]
         if _peak_overlap(slow) >= self.slowloris_min_conns:
             mean_dur = sum(f.duration for f in slow) / len(slow)
             drive = min(1.0, len(slow) / (self.slowloris_min_conns * 2)) * 0.6 + min(1.0, mean_dur / 60) * 0.4

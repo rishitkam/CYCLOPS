@@ -61,6 +61,8 @@ class ChannelMemory:
         s.bytes += f.bytes
         s.syn += f.syn
         s.synack += f.synack
+        s.ack += f.ack
+        s.hello = s.hello or f.hello
         c.events += 1
         for series, value in ((s.arrival_ts, f.start_ts), (s.payload_sizes, f.bytes)):
             series.append(value)

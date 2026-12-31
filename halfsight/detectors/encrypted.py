@@ -13,12 +13,12 @@ and how they behave. The score is a sum of stated points, not a trained model.
 """
 from __future__ import annotations
 
-import ipaddress
 import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Optional
 
+from ..home import HomeNet
 from ..types import UniFlow
 
 USUAL_PORTS = frozenset((443, 465, 563, 587, 636, 853, 989, 990, 993, 995, 5061, 5223, 8443))
@@ -42,21 +42,16 @@ def _top_share(values: List[float]) -> float:
     return Counter(values).most_common(1)[0][1] / len(values) if values else 0.0
 
 
-def _public(ip: str) -> bool:
-    try:
-        return ipaddress.ip_address(ip).is_global
-    except ValueError:
-        return False
-
-
 class EncryptedSessionDetector:
     def __init__(self, name_score: Optional[Callable[[str], float]] = None,
-                 watchlist: Optional[Mapping[str, str]] = None, threshold: float = 4.0):
+                 watchlist: Optional[Mapping[str, str]] = None, threshold: float = 4.0,
+                 home: Optional[HomeNet] = None):
         """`name_score`: probability that a server name is machine-made (BABEL).
         `watchlist`: JA3 or JA4 -> label, supplied by the operator."""
         self.name_score = name_score
         self.watchlist = dict(watchlist or {})
         self.threshold = threshold
+        self.home = home or HomeNet()
 
     def analyze_window(self, flows: List[UniFlow]) -> List[EncryptedResult]:
         sessions = [f for f in flows if f.hello is not None and f.hello.side == "client"]
@@ -73,7 +68,7 @@ class EncryptedSessionDetector:
         return out
 
     def _judge(self, src, dst, port, fl, servers_of, others) -> Optional[EncryptedResult]:
-        if len(fl) < MIN_SESSIONS or not _public(dst):
+        if len(fl) < MIN_SESSIONS or not self.home.outside(dst) or not self.home.leaves(src, dst):
             return None
         fl = sorted(fl, key=lambda f: f.start_ts)
         hello = fl[0].hello

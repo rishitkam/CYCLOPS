@@ -7,14 +7,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 import hashlib
+from collections import Counter
 
 from .types import Packet, UniFlow, Alert
 from .domains import is_local_name, registrable_domain, registrable_label
 from .halfflow import HalfFlowReconstructor
+from .home import HomeNet
 from .detectors.beaconing import SpectralBeaconDetector
 from .detectors.dga import DGAClassifier
 from .detectors.dns_tunnel import DNSTunnelDetector
-from .detectors.encrypted import EncryptedSessionDetector
+from .detectors.encrypted import USUAL_PORTS, EncryptedSessionDetector
 from .detectors.floods import FloodSlowlorisDetector
 from .detectors.recon import ReconExfilDetector
 from .evidence.ledger import EvidenceLedger, EvidenceBundle
@@ -27,6 +29,7 @@ MODEL_VERSION = "0.4.0"
 # prior; here it is a cheap, honest allowlist.
 BENIGN_PERIODIC_PORTS = frozenset((53, 123, 323))
 
+MAX_CLOCKS = 4              # periodic servers per machine before we stop listing them singly
 MAX_EVIDENCE_HASHES = 256   # packet hashes sealed per alert
 
 
@@ -77,17 +80,22 @@ class FlowTable:
 class Pipeline:
     def __init__(self, sensor_id: str = "enclave-sensor-01",
                  ledger: Optional[EvidenceLedger] = None,
-                 watchlist: Optional[Dict[str, str]] = None):
-        """`ledger`: pass a persistent one to keep evidence across runs. The default is
+                 watchlist: Optional[Dict[str, str]] = None,
+                 home: Optional[HomeNet] = None):
+        """`home`: the addresses we protect (default: CYCLOPS_HOME, see home.py).
+        `ledger`: pass a persistent one to keep evidence across runs. The default is
         in-memory with a throwaway key, which is right for tests and one-off CLI runs."""
+        self.home = home or HomeNet()
         self.hf = HalfFlowReconstructor()
         self.beacon = SpectralBeaconDetector()
         self.dga = DGAClassifier()
         self.tunnel = DNSTunnelDetector()
         self.floods = FloodSlowlorisDetector()
-        self.recon = ReconExfilDetector()
-        self.encrypted = EncryptedSessionDetector(lambda q: self.dga.score(q).prob_dga, watchlist)
+        self.recon = ReconExfilDetector(home=self.home)
+        self.encrypted = EncryptedSessionDetector(lambda q: self.dga.score(q).prob_dga, watchlist,
+                                                  home=self.home)
         self.ledger = ledger or EvidenceLedger(sensor_id)
+        self._clocks: Dict[str, set] = {}       # caller -> servers it contacts on a clock
         self.wanted: Optional[Callable[[Alert], bool]] = None   # veto for repeats
 
     # ---- helpers -----------------------------------------------------------
@@ -147,21 +155,66 @@ class Pipeline:
         Shared by the per-window pass and the cross-window pass in streaming ingest,
         so both apply the same allowlist and both leave evidence in the ledger.
         """
-        periodic_ok = sum(1 for f in flows if f.dst_port in BENIGN_PERIODIC_PORTS)
+        periodic_ok = sum(1 for f in flows if f.dst_port in BENIGN_PERIODIC_PORTS
+                          or f.src_port in BENIGN_PERIODIC_PORTS)
         if len(events) < self.beacon.min_events or periodic_ok / len(flows) > 0.5:
             return None
-        br = self.beacon.analyze(sorted(events), sizes)
+        answering = self._is_answering(flows)       # only the server's half crosses this tap
+        caller, server = (dst, src) if answering else (src, dst)
+        if not self.home.leaves(caller, server):
+            return None
+        br = self.beacon.analyze(events, sizes)
         if not br.is_beacon:
             return None
+        conf, points = self._beacon_confidence(br.confidence, flows, answering)
         ev = {**br.evidence, "period_s": br.period_s, "jitter_pct": br.jitter_pct,
-              "seen_from": "client side"}
-        if self._is_answering(flows):       # only the server's half crosses this tap
-            src, dst, ev["seen_from"] = dst, src, "server side"
-        a = Alert(now, "beaconing", "c2_beaconing", severity_for(br.confidence),
-                  br.confidence, f"{src}->{dst}",
-                  f"C2 beacon {src} -> {dst} every ~{br.period_s}s (jitter {br.jitter_pct}%)",
-                  evidence=ev)
+              "timing_score": br.confidence,
+              "seen_from": "server side" if answering else "client side"}
+        # an odd port does not make a peer-to-peer client an implant; silence or a hidden name might
+        weak = all(k == "timing" or k.startswith("unusual port") for k in points)
+        if self._too_many_clocks(caller, server) and weak:
+            return self._folded(caller, flows, ev, now)
+        a = Alert(now, "beaconing", "c2_beaconing", severity_for(conf), conf, f"{caller}->{server}",
+                  f"C2 beacon {caller} -> {server} every ~{br.period_s}s (jitter {br.jitter_pct}%)",
+                  evidence=ev, contributions=points)
         return self._emit(a, flows[0], ev, now, flows)
+
+    def _too_many_clocks(self, caller: str, server: str) -> bool:
+        """An implant calls one or a few servers. A machine with clocks to many is a chat
+        program, a peer-to-peer client or a gateway: that is one finding, not thirty."""
+        seen = self._clocks.pop(caller, None) or set()
+        if len(self._clocks) >= 50_000:
+            self._clocks.pop(next(iter(self._clocks)))
+        self._clocks[caller] = seen
+        if server not in seen and len(seen) < 1000:
+            seen.add(server)
+        return len(seen) > MAX_CLOCKS
+
+    def _folded(self, caller: str, flows: List[UniFlow], ev: dict, now: float) -> Alert:
+        servers = sorted(self._clocks[caller])
+        ev = {**ev, "servers_on_a_clock": len(servers), "examples": servers[:10]}
+        a = Alert(now, "beaconing", "many_clocks", "low", 0.3, f"{caller}->*",
+                  f"{caller} contacts more than {MAX_CLOCKS} servers on a clock: chat, "
+                  "peer-to-peer or a gateway rather than one implant",
+                  evidence=ev, contributions={"timing": 0.3})
+        return self._emit(a, flows[0], ev, now, flows)
+
+    @staticmethod
+    def _beacon_confidence(timing: float, flows: List[UniFlow], answering: bool) -> Tuple[float, dict]:
+        """A clock proves software, not malware: web pages, players and monitors poll too.
+
+        On real campus traffic nearly every perfect clock was one of those, so timing
+        alone stops at "low" and only other evidence takes it further."""
+        points = {"timing": round(0.48 * timing, 3)}
+        port = Counter(f.src_port if answering else f.dst_port for f in flows).most_common(1)[0][0]
+        if port not in USUAL_PORTS and port != 80:
+            points[f"unusual port {port}"] = 0.1
+        if not answering and all(f.proto == "TCP" and f.syn and not f.ack for f in flows):
+            points["nobody ever answers"] = 0.1
+        hello = next((f.hello for f in flows if f.hello is not None), None)
+        if hello is not None and hello.sni is None:
+            points["encrypted, but names no server"] = 0.2
+        return round(min(1.0, sum(points.values())), 4), points
 
     # ---- main --------------------------------------------------------------
     def run_window(self, flows: List[UniFlow], now: float, window_s: float = 30.0,

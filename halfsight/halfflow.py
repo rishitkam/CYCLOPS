@@ -159,10 +159,10 @@ class HalfFlowReconstructor:
         return None
 
     def half_open_ratio(self, flow: UniFlow) -> float:
-        """Fraction of SYNs that never turned into a real, teardown-completed flow."""
+        """Fraction of SYNs that never turned into a real connection."""
         syns = flow.syn + flow.synack
-        if syns == 0:
-            return 0.0
+        if syns == 0 or (flow.syn and flow.ack):
+            return 0.0          # an ACK after our SYN means the SYN-ACK we cannot see arrived
         completed = min(syns, flow.fin + flow.rst)
         data_bearing = 1 if flow.psh > 0 or flow.bytes > syns * 100 else 0
         return max(0.0, 1.0 - (completed + data_bearing) / max(1, syns))

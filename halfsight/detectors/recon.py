@@ -12,18 +12,16 @@ Reconnaissance and data-exfiltration detection from one-directional flow.
 """
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
-import ipaddress
 
+from ..home import HomeNet
 from ..types import UniFlow
 from ..halfflow import HalfFlowReconstructor, WELLKNOWN_MAX
 from .floods import _AMPLIFIER_PORTS
 
-# is_private also covers TEST-NET and benchmarking ranges, so list them explicitly.
-_INTERNAL_NETS = [ipaddress.ip_network(n) for n in
-                  ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")]
 _TRACEROUTE_PORTS = range(33434, 33535)   # classic UDP traceroute walks these
 
 
@@ -40,26 +38,11 @@ class ReconResult:
     flow: Optional[UniFlow] = None
 
 
-def _is_internal(ip: str) -> bool:
-    try:
-        a = ipaddress.ip_address(ip)
-    except ValueError:
-        return False
-    return any(a.version == n.version and a in n for n in _INTERNAL_NETS)
-
-
-def _is_external(ip: str) -> bool:
-    try:
-        a = ipaddress.ip_address(ip)
-    except ValueError:
-        return False
-    return not (_is_internal(ip) or a.is_loopback or a.is_link_local or a.is_multicast)
-
-
 class ReconExfilDetector:
     def __init__(self, min_ports: int = 15, min_hosts: int = 20,
                  min_probe_ratio: float = 0.6, exfil_min_bytes: int = 5_000_000,
-                 exfil_min_ratio: float = 10.0):
+                 exfil_min_ratio: float = 10.0, home: Optional[HomeNet] = None):
+        self.home = home or HomeNet()
         self.min_ports = min_ports
         self.min_hosts = min_hosts
         self.min_probe_ratio = min_probe_ratio
@@ -179,20 +162,21 @@ class ReconExfilDetector:
         out = []
         for (src, dst), items in pairs.items():
             sent = sum(f.bytes for f, _ in items)
-            if sent < self.exfil_min_bytes or not _is_internal(src) or not _is_external(dst):
+            if sent < self.exfil_min_bytes or not self.home.inside(src) or not self.home.outside(dst):
                 continue
             back = sum(m[0] for _, m in items)
             ratio = sent / max(1.0, back)
             if ratio < self.exfil_min_ratio:
                 continue
             unc = sum(f.bytes * m[2] for f, m in items) / sent
-            score = min(1.0, 0.6 + 0.2 * min(1.0, sent / (10 * self.exfil_min_bytes))
-                        + 0.2 * min(1.0, ratio / (10 * self.exfil_min_ratio)))
+            # 5 MB out is also a holiday photo; 500 MB out in one window is not
+            score = min(1.0, 0.45 + 0.2 * math.log10(sent / self.exfil_min_bytes)
+                        + 0.1 * min(1.0, ratio / (10 * self.exfil_min_ratio)))
             dur = max(f.last_ts for f, _ in items) - min(f.start_ts for f, _ in items)
             out.append(ReconResult(
                 "data_exfiltration", src, dst, f"{src}->{dst}",
                 f"{src} sent {sent / 1e6:.1f} MB to {dst} and got only {back / 1e3:.1f} kB back",
-                round(score, 4), round(min(0.84, score * (1.0 - 0.5 * unc)), 4),
+                round(score, 4), round(min(0.84, score * (1.0 - 0.25 * unc)), 4),
                 {"outbound_bytes": int(sent), "reconstructed_return_bytes": int(back),
                  "out_in_ratio": round(ratio, 1),
                  "recon_method": "+".join(sorted({m[1] for _, m in items})),
