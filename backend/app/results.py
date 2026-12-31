@@ -55,7 +55,7 @@ def _rebuilt(d: dict) -> dict[str, Any]:
 
 def _ranking(d: dict) -> dict[str, Any]:
     one, both = d["plain"]["places"], d["plain+rebuilt"]["places"]
-    return {"infected_windows": d["archive"]["infected_windows"], "families": d["archive"]["families"],
+    return {"infected_windows": d["archive"]["infected_windows"], "families": d["archive"]["families"], "lab_check": d.get("lab_check"),
             "days": [{"scenario": int(s), "family": both[s]["family"], "machines": both[s]["others"] + both[s]["infected"],
                       "used": "tuned on" if int(s) in d["tuned_on"] else "untouched",
                       "seen_only": one[s]["top_share"], "with_rebuilt": both[s]["top_share"]} for s in both]}

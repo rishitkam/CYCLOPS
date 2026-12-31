@@ -58,12 +58,14 @@ function rebuilt(r) {
 
 function ranking(r) {
   const row = (label, x, kind) => h("div", { class: "line" }, h("div", { class: "pair" }, h("span", {}, label), h("span", {}, `top ${share(x)}`)), bar(x, kind));
+  const lab = r.lab_check;
   return h("section", {}, h("h2", {}, "Which machine to open first"),
     h("p", { class: "note" }, `A model trained on ${num(r.infected_windows)} five-minute windows from ${r.families} malware families puts every machine in order. Shorter is better: it is how far down the list you read before the infected one. The malware in each test was kept out of training.`),
     h("p", { class: "key" }, h("span", { class: "swatch seen" }), "only what we saw ", h("span", { class: "swatch built" }), "with the hidden half worked out"),
     h("div", { class: "two" }, r.days.map(d => h("div", {}, h("h3", {}, `${d.family}, ${num(d.machines)} machines`), h("p", { class: "why" }, `day ${d.scenario}, ${d.used}`),
       row("Seen", d.seen_only, "seen"), row("Seen and rebuilt", d.with_rebuilt, "built")))),
-    h("p", { class: "note" }, "It is a reading order and not an alarm. At a false alarm rate anyone could live with, the model alone convicts nobody."));
+    h("p", { class: "note" }, "It is a reading order and not an alarm. At a false alarm rate anyone could live with, the model alone convicts nobody."),
+    lab && h("p", { class: "note" }, `A number we could have shown you: put a machine from the malware archive next to a campus machine, and the model picks the infected one ${pct(lab.infected_lab_vs_campus)} of the time. But it picks a healthy lab machine ${pct(lab.clean_lab_vs_campus)} of the time too, so it is mostly recognising a lab. Sick against healthy inside the lab, it is right ${pct(lab.infected_lab_vs_clean_lab)} of the time. The bars above compare machines on one campus on one day.`));
 }
 
 function names(n) {
