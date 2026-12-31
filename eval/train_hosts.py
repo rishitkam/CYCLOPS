@@ -14,6 +14,9 @@ How it is kept honest:
     background is counted, not hidden     nobody labelled the campus traffic. We call it clean
                                           for training and report every alert it raises
     baselines get the same treatment      one feature alone, and an ordinary linear model
+    the lab is not the disease            archive malware was caught in a lab years after the campus
+                                          was recorded. `lab_check` measures how much of a good
+                                          score is just "this is not the campus"
 """
 from __future__ import annotations
 
@@ -216,6 +219,34 @@ def places(d: dict, r: dict) -> dict:
     return {k: v for k, v in out.items() if v}
 
 
+def lab_check(d: dict, folds: int = 5) -> dict:
+    """Does the model know infection, or does it know the lab? (TESSERACT, table 1, third row)
+
+    Clean lab machines should look like clean campus machines. As far as they do not,
+    a score that compares lab malware with campus machines is flattering us."""
+    cols = [d["names"].index(n) for n in PLAIN + GHOST]
+    lab, bad, rng = d["s"] == 0, d["y"] == 1, np.random.default_rng(0)
+    fold = np.full(len(d["y"]), -1)
+    for part, by in ((lab & bad, d["fam"]), (lab & ~bad, d["host"]), (~lab & ~bad, d["host"])):
+        who, back = np.unique(by[part], return_inverse=True)        # a family, a capture, a machine: never split
+        fold[part] = rng.permutation(np.arange(len(who)) % folds)[back]
+    use = d["enough"] & (fold >= 0)
+    total, count, kind = {}, {}, {}
+    for k in range(folds):
+        test = np.flatnonzero(use & (fold == k))
+        odds = _log_odds(score(fit(d, np.flatnonzero(use & (fold != k)), cols, RECIPE), d, test, cols))
+        for i, o in zip(test, odds):
+            who = (int(d["s"][i]), int(d["host"][i]))
+            total[who], count[who] = total.get(who, 0.0) + o, count.get(who, 0) + 1
+            kind[who] = "campus" if not lab[i] else "sick lab" if bad[i] else "clean lab"
+    of = lambda name: [total[w] / count[w] for w in total if kind[w] == name]
+    auc = lambda a, b: round(float(roc_auc_score([1] * len(a) + [0] * len(b), a + b)), 3)
+    return {"infected_lab_vs_campus": auc(of("sick lab"), of("campus")),
+            "clean_lab_vs_campus": auc(of("clean lab"), of("campus")),
+            "infected_lab_vs_clean_lab": auc(of("sick lab"), of("clean lab")),
+            "machines": {k: len(of(k)) for k in ("sick lab", "clean lab", "campus")}}
+
+
 def ship(d: dict) -> None:
     """Fit on everything but the demo day and write the model the sensor loads."""
     cols = [d["names"].index(n) for n in PLAIN + GHOST]
@@ -248,7 +279,8 @@ def main() -> None:
         lab = d["s"] == 0
         out["archive"] = {"infected_windows": int((lab & (d["y"] == 1)).sum()), "clean_windows": int((lab & (d["y"] == -1)).sum()),
                           "families": len(set(d["fam"][lab & (d["y"] == 1)]))}
-    print(json.dumps({k: out[k] for k in ("campus", "archive") if k in out}))
+        out["lab_check"] = lab_check(d)
+    print(json.dumps({k: out[k] for k in ("campus", "archive", "lab_check") if k in out}))
     campus = {k: v if k == "names" else v[d["s"] > 0] for k, v in d.items()}
     base = {}
     for name in ("unanswered_peers", "flows", "peers", "regularity"):
