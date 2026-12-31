@@ -15,6 +15,11 @@ Every design choice below traces back to a paper. The status column is honest:
 | 8 | *MCP agents look like beacons*, 2026 | full |
 | 9 | *Multi-view C2 detection and leakage*, 2026 | nearly all |
 | 10 | *The Illusion of Model Efficacy* (NIDS generalisation), 2026 | full |
+| 11 | Pendlebury et al., *TESSERACT: Eliminating Experimental Bias in Malware Classification*, USENIX Sec 2019 | first two thirds (the rules and the results; not the part on active learning) |
+| 12 | Limmer & Dressler, *Flow-based TCP Connection Analysis*, 2009 | full |
+| 13 | Global analysis of campus beaconing, ACSAC 2023 | the slides, not the paper |
+| 14 | Campos, *Validation Practices for ML-Based Network Intrusion Detection*, 2026 | introduction only |
+| 15 | *ARTS: Unsupervised C2 Detection in TLS 1.3*, 2026 | introduction only |
 
 Could not get hold of: the original CTU-13 paper (García et al. 2014), BAYWATCH,
 and Veal et al.'s PAM 2005 paper (we read the thesis behind it instead). We cite
@@ -53,6 +58,49 @@ These four shaped the whole evaluation.
   malicious flows are a single nmap scan. So we count infected *hosts*, not flows.
 - **Never feed the model an address, a port owner or a clock time.** It would learn
   the lab, not the attack (P4).
+
+### The year is not the disease (11)
+
+Paper 11 has a table of ways to fool yourself. The third row is ours: healthy samples
+from one period, sick ones from another. Our healthy machines are a campus in 2011. Most
+of our malware was run in a lab between 2013 and 2018. A model could learn the year.
+
+So we asked it about **healthy lab machines**. If it only knew infection, they would look
+like healthy campus machines.
+
+| Put these two side by side | The model picks the first as sicker |
+|---|---|
+| infected lab machine, healthy campus machine | 98% of the time |
+| **healthy** lab machine, healthy campus machine | 89% of the time |
+| infected lab machine, healthy lab machine | 76% of the time |
+
+The first row is what a slide would show. The second row says most of it is recognising a
+lab. We quote neither: our ranking results compare machines on the same campus on the
+same day, where the year cannot help.
+
+We also tried to remove the bias by dropping the seven measurements that give the lab
+away. On the days we tuned on, infected machines moved from the top 11.3% to the top
+7.9%. On the three days we had not tuned on, they went from the top 5.1% to the top 6.8%.
+It did not hold up, so it is not in the product.
+
+`python3 -m eval.train_hosts` reruns the check every time the model is trained.
+
+## A router's clock is not a robot (12)
+
+Routers do not wait for a connection to end. They cut it into a record every 1 to 30
+minutes. Paper 12 measures how often: to keep 95% of connections in one piece you must
+wait out silences of up to 120 seconds.
+
+We read that and tested our own NetFlow input. Every VPN and every SSH session came out as
+"calls on a clock, jitter 0.0%", because each piece was counted as a new call. Now a piece
+that carries on an open connection is not a call. Tested over 24 hours of traffic, TCP and
+UDP, cut every 1, 2, 5 and 30 minutes, idle and busy: silent. Real beacons still show.
+
+## Read this first, then that (13)
+
+A campus with 500,000 names a day has 15,000 that look periodic. The authors do not alert
+on them. They rank them and hand an analyst about ten a day. That is the shape of our
+"Look here first" list, and why the host model is never allowed to raise an alarm.
 
 ## Saying "I can't tell" (4, 8)
 
