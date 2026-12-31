@@ -6,6 +6,7 @@ ENV PYTHONUNBUFFERED=1 \
     CYCLOPS_MAX_UPLOAD_BYTES=1073741824
 
 WORKDIR /app
+COPY requirements.txt ./
 COPY halfsight/ ./halfsight/
 COPY backend/ ./backend/
 COPY frontend/ ./frontend/
