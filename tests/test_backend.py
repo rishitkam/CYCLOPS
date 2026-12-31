@@ -290,6 +290,35 @@ def test_results_page_shows_only_measured_numbers(state, monkeypatch):
     assert all(x["seen_only"] <= 1 for x in d["ranking"]["days"]) and d["price"] and d["names"]["browsing"]
 
 
+def test_marking_something_expected_is_itself_evidence(state):
+    app = boot()
+    with TestClient(app.app) as c:
+        upload(c, flood(state))
+        a, blocks = first_alert(c), c.get("/api/status").json()["ledger"]["blocks"]
+        assert c.post(f"/api/alerts/{a['id']}/expect", json={"reason": ""}).status_code == 422
+        rule = c.post(f"/api/alerts/{a['id']}/expect", json={"reason": "load test, ask Meera"}).json()
+        assert first_alert(c)["expected"]["reason"] == "load test, ask Meera"
+        assert c.get("/api/status").json()["ledger"]["blocks"] == blocks + 1
+        assert c.get(f"/api/evidence/{a['evidence_id']}/verify").json()["verified"]         # the alert itself is as it was
+        assert "load test" in c.get(f"/api/evidence/{rule['evidence_id']}/proof").json()["payload"]
+    with TestClient(boot().app) as c:                                                       # and it survives a restart
+        assert first_alert(c)["expected"]["rule"] == rule["id"]
+        c.post(f"/api/rules/{rule['id']}/drop", json={"reason": "test is over"})
+        assert "expected" not in first_alert(c) and c.get("/api/rules").json()["rules"] == []
+
+
+def test_expected_never_hides_something_worse(state):
+    app = boot()
+    with TestClient(app.app):
+        ex = app.service.expected
+        quiet = {"id": "ALT-1-0", "threat": "c2_beaconing", "flow_key": "10.0.0.5->198.51.100.9", "severity": "low"}
+        ex.expect(quiet, "our monitoring")
+        assert ex.covers(quiet) and ex.covers({**quiet, "severity": "info"})
+        assert not ex.covers({**quiet, "severity": "critical"})
+        assert not ex.covers({**quiet, "flow_key": "10.0.0.6->198.51.100.9"})
+        assert not ex.covers({**quiet, "threat": "port_scan"})
+
+
 def test_the_password_locks_everything_but_the_proof(state, monkeypatch):
     from starlette.websockets import WebSocketDisconnect
     monkeypatch.setenv("CYCLOPS_PASSWORD", "test-only")

@@ -69,6 +69,7 @@ legend { padding: 0; color: var(--soft); font-size: .875rem; }
 fieldset label { color: var(--ink); font-size: 1rem; }
 input[type=file] { display: block; margin-block-start: .3rem; max-inline-size: 100%; color: var(--ink); font: inherit; }
 input[type=radio] { accent-color: var(--seen); }
+input:not([type]) { display: block; inline-size: min(24rem, 100%); margin-block-start: .3rem; padding: .5rem .7rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid #435061; border-radius: 6px; }
 select, button { font: inherit; color: var(--ink); background: var(--raised); border: 1px solid #435061; border-radius: 6px; padding: .5rem .9rem; }
 select { display: block; margin-block-start: .3rem; max-inline-size: min(22rem, 80vw); }
 button { cursor: pointer; }

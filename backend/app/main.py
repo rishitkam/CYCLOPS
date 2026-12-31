@@ -8,6 +8,7 @@ import tempfile
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import eye, results
@@ -60,6 +61,29 @@ def get_alert(alert_id: str):
     if alert is None:
         raise HTTPException(status_code=404, detail="alert not found")
     return alert
+
+
+class Reason(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+@app.post("/api/alerts/{alert_id}/expect", status_code=201)
+def expect_alert(alert_id: str, body: Reason):
+    """This one is normal here. Needs a reason, and the reason goes into the ledger."""
+    return service.expected.expect(get_alert(alert_id), body.reason.strip())
+
+
+@app.get("/api/rules")
+def get_rules():
+    return {"rules": service.expected.rules()}
+
+
+@app.post("/api/rules/{rule_id}/drop")
+def drop_rule(rule_id: str, body: Reason):
+    rule = service.expected.drop(rule_id, body.reason.strip())
+    if rule is None:
+        raise HTTPException(404, "no such rule in force")
+    return rule
 
 
 @app.get("/api/flows")

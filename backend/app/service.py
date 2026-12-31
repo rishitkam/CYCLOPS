@@ -24,6 +24,7 @@ from halfsight.pcap import read_pcap  # noqa: E402
 from halfsight.pipeline import MODEL_ID, MODEL_VERSION, Pipeline  # noqa: E402
 from .correlation import correlate  # noqa: E402
 from .evidence import SENSOR_ID, EvidenceStore  # noqa: E402
+from .expected import Expected  # noqa: E402
 from .storage import Storage  # noqa: E402
 
 
@@ -50,6 +51,7 @@ class CyclopsService:
         self._lock = threading.RLock()
         self._storage = Storage()
         self._store = EvidenceStore(self._storage)
+        self.expected = Expected(self._storage, self._store)
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cyclops-pcap")
         self._jobs: dict[str, dict[str, Any]] = {
             job["job_id"]: job for job in self._storage.load_jobs()}
@@ -185,8 +187,10 @@ class CyclopsService:
             self._evidence = (evidence + self._evidence)[:MAX_ALERTS_SHOWN]
             self._incidents = (incidents + self._incidents)[:MAX_ALERTS_SHOWN]
             self._updated_at = time.time()
-        self._emit({"type": "alerts_updated", "count": len(records), "capture": capture,
-                    "top": max(records, key=lambda r: r["confidence"])["title"]})
+        news = [r for r in records if not self.expected.covers(r)]
+        if news:
+            self._emit({"type": "alerts_updated", "count": len(news), "capture": capture,
+                        "top": max(news, key=lambda r: r["confidence"])["title"]})
         return records
 
     def _keep_flows(self, flows: list[Any]) -> None:
@@ -322,6 +326,8 @@ class CyclopsService:
         limit = max(1, min(limit, 200))
         with self._lock:
             values = list(getattr(self, f"_{name}"))
+        if name == "alerts":
+            values = self.expected.mark(values)
         return {"items": values[offset:offset + limit], "offset": offset,
                 "limit": limit, "total": len(values),
                 "next_offset": offset + limit if offset + limit < len(values) else None}

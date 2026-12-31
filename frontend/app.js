@@ -35,7 +35,8 @@ async function refresh() {
     return setLink("bad", "cannot reach the sensor");
   }
   live = s.live;
-  const loud = page.items.filter(a => LOUD.includes(a.severity)), quiet = page.items.filter(a => !LOUD.includes(a.severity));
+  const known = page.items.filter(a => a.expected), fresh = page.items.filter(a => !a.expected);
+  const loud = fresh.filter(a => LOUD.includes(a.severity)), quiet = fresh.filter(a => !LOUD.includes(a.severity));
   const checked = s.detectors.some(d => d.windows_checked) || page.total;
   $("watch-title").textContent = !checked ? "Nothing checked yet"
     : loud.length ? `${loud.length} ${loud.length === 1 ? "thing needs" : "things need"} a look` : "Nothing urgent";
@@ -48,6 +49,9 @@ async function refresh() {
   $("quiet-box").hidden = !quiet.length;
   $("quiet-count").textContent = `${quiet.length} quieter ${quiet.length === 1 ? "note" : "notes"}`;
   fill($("quiet"), quiet.map(row));
+  $("known-box").hidden = !known.length;
+  $("known-count").textContent = `${known.length} marked as expected`;
+  fill($("known"), known.map(row));
   ranking(s.triage);
   fill($("coverage"), s.coverage.map(question));
   fill($("detectors"), s.detectors.map(d => h("li", {},
@@ -90,7 +94,7 @@ function row(a) {
     h("span", { class: "sure" }, pct(a.confidence)),
     h("span", { class: "what" }, a.title),
     h("span", { class: "kind" }, plain(a.threat)),
-    h("span", { class: "from" }, `${when(a.ts)}, ${a.capture}`));
+    h("span", { class: "from" }, a.expected ? `Expected here: ${a.expected.reason}` : `${when(a.ts)}, ${a.capture}`));
 }
 
 // ---- one alert -----------------------------------------------------------------
@@ -111,8 +115,31 @@ function open(a) {
     h("dl", {}, Object.entries(a.evidence).filter(([, v]) => v !== null && v !== "").flatMap(([k, v]) =>
       [h("dt", {}, k.replaceAll("_", " ")), h("dd", { class: "mono" }, show(v))])),
     h("h3", {}, "Is this record untouched?"),
-    h("button", { type: "button", onclick: e => verify(a, checks, e.target) }, "Check it now"), checks);
+    h("button", { type: "button", onclick: e => verify(a, checks, e.target) }, "Check it now"), checks,
+    h("h3", {}, a.expected ? "Marked as expected" : "Is this normal here?"), expected(a, box));
   box.showModal();
+}
+
+// Telling the sensor what is normal is also what an intruder would do, so it needs a reason and is sealed.
+function expected(a, box) {
+  const out = h("output"), on = a.expected;
+  return h("form", { class: "controls", onsubmit: async e => {
+    e.preventDefault();
+    const button = e.target.querySelector("button");
+    button.disabled = true;
+    try {
+      await api(on ? `/api/rules/${encodeURIComponent(on.rule)}/drop` : `/api/alerts/${encodeURIComponent(a.id)}/expect`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: e.target.reason.value }) });
+      box.close();
+      refresh();
+    } catch (err) {
+      say(out, err.message, true);
+      button.disabled = false;
+    }
+  } },
+    h("p", { class: "note" }, on ? `Reason given: ${on.reason}` : "It will still be recorded, just not at the top. Anything more serious about the same addresses still comes through. Your reason is sealed in the ledger."),
+    h("label", {}, on ? "Why it is not expected any more" : "Why it is expected", h("input", { name: "reason", required: true, minlength: 3, maxlength: 300, autocomplete: "off" })),
+    h("button", { type: "submit" }, on ? "Watch it again" : "Mark as expected"), out);
 }
 
 const CHECKS = {
