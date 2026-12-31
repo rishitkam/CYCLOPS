@@ -163,6 +163,8 @@ class HalfFlowReconstructor:
         syns = flow.syn + flow.synack
         if syns == 0 or (flow.syn and flow.ack):
             return 0.0          # an ACK after our SYN means the SYN-ACK we cannot see arrived
+        if flow.packets <= syns:
+            return 1.0          # nothing but SYNs. Some bots stuff them with data; it is still no connection
         completed = min(syns, flow.fin + flow.rst)
         data_bearing = 1 if flow.psh > 0 or flow.bytes > syns * 100 else 0
         return max(0.0, 1.0 - (completed + data_bearing) / max(1, syns))

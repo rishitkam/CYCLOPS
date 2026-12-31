@@ -41,17 +41,19 @@ class ReconResult:
 class ReconExfilDetector:
     def __init__(self, min_ports: int = 15, min_hosts: int = 20,
                  min_probe_ratio: float = 0.6, exfil_min_bytes: int = 5_000_000,
-                 exfil_min_ratio: float = 10.0, home: Optional[HomeNet] = None):
+                 exfil_min_ratio: float = 10.0, home: Optional[HomeNet] = None,
+                 not_dns_bytes: int = 100_000):
         self.home = home or HomeNet()
         self.min_ports = min_ports
         self.min_hosts = min_hosts
         self.min_probe_ratio = min_probe_ratio
         self.exfil_min_bytes = exfil_min_bytes
         self.exfil_min_ratio = exfil_min_ratio
+        self.not_dns_bytes = not_dns_bytes
         self.hf = HalfFlowReconstructor()
 
     def analyze_window(self, flows: List[UniFlow]) -> List[ReconResult]:
-        return self._scans(flows) + self._exfil(flows)
+        return self._scans(flows) + self._exfil(flows) + self._not_dns(flows)
 
     # ---- port scan ---------------------------------------------------------
     @staticmethod
@@ -140,6 +142,28 @@ class ReconExfilDetector:
              "duration_s": round(dur, 2), "rate": round(len(fl) / max(1.0, dur), 2),
              "note": "empty probe-like flows only; replies are not visible on a one-way tap"},
             fl[0])
+
+    # ---- something else on the DNS port --------------------------------------
+    def _not_dns(self, flows: List[UniFlow]) -> List[ReconResult]:
+        """DNS over TCP asks short questions. A machine that SENDS a lot over it is using
+        the one port every firewall leaves open for something else."""
+        pairs: Dict[Tuple[str, str], List[UniFlow]] = defaultdict(list)
+        for f in flows:
+            if f.proto == "TCP" and f.dst_port == 53 and self.home.inside(f.src_ip) and self.home.outside(f.dst_ip):
+                pairs[(f.src_ip, f.dst_ip)].append(f)
+        out = []
+        for (src, dst), fl in pairs.items():
+            sent = sum(f.bytes for f in fl)
+            if sent < self.not_dns_bytes:
+                continue
+            score = min(0.84, 0.7 + 0.1 * math.log10(sent / self.not_dns_bytes))
+            out.append(ReconResult(
+                "dns_tunnelling", src, dst, f"{src}->{dst}",
+                f"{src} sent {sent / 1e3:.0f} kB to {dst} over TCP port 53, which DNS never does",
+                round(score, 4), round(score, 4),
+                {"outbound_bytes": int(sent), "connections": len(fl),
+                 "note": "a proxy, tunnel or VPN hiding on the DNS port"}, max(fl, key=lambda f: f.bytes)))
+        return out
 
     # ---- data exfiltration -------------------------------------------------
     def _return_bytes(self, f: UniFlow) -> Optional[Tuple[float, str, float]]:

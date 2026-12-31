@@ -25,6 +25,17 @@ class HomeNet:
         self._nets = self.configured or [ipaddress.ip_network(n) for n in PRIVATE]
         self.inside = lru_cache(maxsize=200_000)(self._inside)
         self.outside = lru_cache(maxsize=200_000)(self._outside)
+        self.one_machine = lru_cache(maxsize=200_000)(self._one_machine)
+
+    @staticmethod
+    def _one_machine(ip: str) -> bool:
+        """False for multicast and broadcast: talking to everyone is not calling someone."""
+        try:
+            a = ipaddress.ip_address(ip)
+        except ValueError:
+            return False
+        return not (a.is_multicast or a.is_unspecified or ip == "255.255.255.255"
+                    or a.is_private and ip.endswith(".255"))
 
     def _inside(self, ip: str) -> bool:
         try:
@@ -38,8 +49,10 @@ class HomeNet:
             a = ipaddress.ip_address(ip)
         except ValueError:
             return False
-        return not (self.inside(ip) or a.is_loopback or a.is_link_local or a.is_multicast)
+        return self.one_machine(ip) and not (self.inside(ip) or a.is_loopback or a.is_link_local)
 
     def leaves(self, src: str, dst: str) -> bool:
         """Could src -> dst be one of our machines calling out? Yes when we do not know."""
-        return not self.configured or (self.inside(src) and self.outside(dst))
+        if not self.configured:
+            return self.one_machine(src) and self.one_machine(dst)
+        return self.inside(src) and self.outside(dst)

@@ -237,3 +237,25 @@ def test_random_and_human_timing_does_rest():
             t += rng.expovariate(1 / 300) if seed % 2 else rng.lognormvariate(4, 1.5)
         wrong += d.analyze(ts).evidence.get("found_by") == "never rests"
     assert wrong == 0
+
+
+def test_syns_stuffed_with_data_are_still_a_flood():
+    """Seen in real STLRat traffic: 6,348 SYNs, each carrying 896 bytes."""
+    from halfsight.detectors.floods import FloodSlowlorisDetector
+    from halfsight.pipeline import FlowTable
+    from halfsight.types import FLAG_SYN, Packet
+    ft = FlowTable()
+    for i in range(3000):
+        ft.ingest(Packet(i / 4000, "10.0.0.41", "198.51.100.2", 1025 + i, 80, "TCP", 896, tcp_flags=FLAG_SYN))
+    assert [r.threat for r in FloodSlowlorisDetector().analyze_window(ft.snapshot())] == ["syn_flood"]
+
+
+def test_a_big_upload_over_the_dns_port_is_not_dns():
+    """Seen in real Bunitu traffic: a proxy pushing 4 MB out over TCP port 53."""
+    from halfsight.detectors.recon import ReconExfilDetector
+    from halfsight.types import UniFlow
+    def flow(port, size):
+        return UniFlow("10.0.0.5", "198.51.100.53", 4000, port, "TCP", packets=200, bytes=size, ack=200)
+    found = ReconExfilDetector().analyze_window
+    assert [r.threat for r in found([flow(53, 4_000_000)])] == ["dns_tunnelling"]
+    assert found([flow(53, 3_000)]) == [] and found([flow(80, 4_000_000)]) == []
