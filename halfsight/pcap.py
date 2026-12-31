@@ -147,6 +147,7 @@ def write_pcap(path: str, packets: List[Packet]) -> int:
 # Reader — pure python, with optional dpkt backend for classic pcap
 # =============================================================================
 MAX_FRAGMENTS = 4096            # datagrams remembered while awaiting later fragments
+_PROTO_NAME = {1: "ICMP", 6: "TCP", 17: "UDP", 58: "ICMP"}
 MAX_RECORD = 64 * 1024 * 1024   # a larger record length means a corrupt file
 
 
@@ -198,6 +199,8 @@ def _parse_l4(l4: bytes, wire: int, proto: int, src: str, dst: str,
             qn, qt = _parse_dns_question(l4[8:])
         return Packet(ts, src, dst, sport, dport, "UDP", max(0, wire - 8),
                       dns_qname=qn, dns_qtype=qt)
+    if proto in (1, 58) and len(l4) >= 8:      # ICMP: no ports, but floods and scans use it
+        return Packet(ts, src, dst, 0, 0, "ICMP", max(0, wire - 8))
     return None
 
 
@@ -211,7 +214,7 @@ def _finish(data: bytes, l4: bytes, wire: int, proto: int, src: str, dst: str, t
         ports = frags.get(key) if frags is not None else None
         if ports is None:
             return None
-        pkt = Packet(ts, src, dst, ports[0], ports[1], "TCP" if proto == 6 else "UDP", wire)
+        pkt = Packet(ts, src, dst, ports[0], ports[1], _PROTO_NAME.get(proto, "UDP"), wire)
     else:
         pkt = _parse_l4(l4, wire, proto, src, dst, ts)
         if pkt is None:
