@@ -1,49 +1,81 @@
-# CYCLOPS — Deployment
+# Running it for real
 
-One container runs everything: the FastAPI backend, the `halfsight` engine, and
-the static SOC console (served at `/`).
+CYCLOPS only reads. It opens no connection to the network it watches and sends nothing into
+it, so it can sit behind a data diode, a passive tap or a mirror port.
 
-## Run with Docker (recommended)
+## Feed it
+
+| You have | Use |
+|---|---|
+| An interface behind a tap or diode | `sudo tcpdump -i eth0 -U -w - \| cyclops live -` |
+| Routers that export NetFlow v5/v9, IPFIX or sFlow | `cyclops listen --port 2055 --bind 0.0.0.0 --exporter 10.0.0.1` |
+| A recorder that drops files in a folder | `cyclops watch /var/captures` |
+| One capture | `cyclops scan capture.pcap` |
+
+Swap in `cyclops serve --listen 2055`, `--watch FOLDER` or `--live PIPE` to get the console
+with it. Add `--json` to the others to send one JSON object per alert to a SIEM.
+
+Packets tell more than flow records. A record has no acknowledgement numbers, so the hidden
+side cannot be worked out from it, and there are no names in it. The console says so under
+"What we could not see" instead of showing a zero.
+
+### On a stage
+
+Any Ethernet or fibre link where only the receiving side is connected will do: one leg of a
+passive tap, or fibre with a single strand plugged in. The receiving interface needs no
+address. Nothing in CYCLOPS notices that it cannot answer, because it never tries to.
+
+## Tell it what is yours
 
 ```bash
-docker compose up --build
+export CYCLOPS_HOME=10.0.0.0/8,147.32.0.0/16
 ```
 
-Open **http://localhost:8000** — upload a `.pcap`, watch alerts + the live feed,
-click **verify** on any alert to check its WIRESEAL seal.
+Without it, private addresses count as yours. With it, a server that many of your machines
+call on a clock is treated as an ordinary service and not as a control server.
 
-## Run without Docker
+## Lock the console
 
 ```bash
-pip install -r backend/requirements.txt
-uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+export CYCLOPS_PASSWORD='something long'
+cyclops serve --host 0.0.0.0
 ```
 
-Then open http://localhost:8000.
+Every page and API call then asks for it, with any user name. The password travels as it is,
+so put a TLS proxy in front unless the network between is yours. `/proof.html` stays open on
+purpose: it lets someone who does not trust you check the ledger. It shows hashes, times and
+signatures, never an address or an alert.
 
-## What's wired
+## Docker
 
-- `GET  /`                          → SOC console (frontend)
-- `GET  /api/status` `/api/metrics`  → engine + detector health, ledger state
-- `POST /api/pcap/upload`            → queue a capture (returns `job_id`)
-- `GET  /api/jobs/{id}`              → job progress
-- `GET  /api/alerts` `/api/flows`    → paginated results
-- `GET  /api/evidence/{id}/verify`   → WIRESEAL tamper check
-- `WS   /api/live`                    → live event stream (status/alerts)
+```bash
+CYCLOPS_PASSWORD='something long' docker compose up --build
+```
 
-## Config
+Alerts, evidence and the signing key live in the `cyclops-data` volume.
 
-| Env var | Default | Meaning |
+## Settings
+
+| Variable | Default | What it does |
 |---|---|---|
-| `CYCLOPS_MAX_UPLOAD_BYTES` | `1073741824` (1 GiB) | max capture upload size |
+| `CYCLOPS_HOME` | private addresses | the networks you protect |
+| `CYCLOPS_PASSWORD` | none | locks the console |
+| `CYCLOPS_STATE_DIR` | `var/` | database and signing key. Back up the key: without it, new evidence is signed by a new sensor |
+| `DATABASE_URL` | SQLite in the state folder | a PostgreSQL address, if you want one |
+| `CYCLOPS_MAX_UPLOAD_BYTES` | 1 GiB | largest capture the console accepts |
 
-The SQLite alert/evidence store lives in `backend/` and is
-persisted via the `cyclops-data` volume in `docker-compose.yml`.
+## Living with it
 
-## Production notes (roadmap, not required for the demo)
+- **Start with "Needs a look".** Those are sealed alerts. On a real campus that was 0 to 3 an
+  hour that had nothing to do with the infection. See Field results in the console.
+- **Then "Look here first".** It ranks your machines by how infected they act. It is a
+  reading order. Being first on it is not evidence.
+- **"That is normal here"** takes one click and a reason. The rule covers that one finding
+  between those addresses, hides nothing more serious, and is sealed in the ledger, so nobody
+  can quietly teach the sensor to look away.
+- **One sensor process holds one ledger.** Run one per tap.
 
-- Lock `CORSMiddleware` origins in `backend/app/main.py` to your deployed frontend host.
-- The async job queue is in-memory — jobs are lost on restart (fine for demo; use a
-  real queue for production).
-- Add an auth token in front of `/api/*` if the service is publicly exposed.
-- Pin exact dependency versions for reproducible image builds.
+## What it can carry
+
+55,000 to 90,000 packets a second on one core of a laptop, depending on the traffic. That is
+a busy office uplink and not a backbone. Above that, use flow records.

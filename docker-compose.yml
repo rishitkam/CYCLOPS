@@ -9,6 +9,10 @@ services:
     environment:
       # cap on uploaded capture size (bytes); default 1 GiB
       - CYCLOPS_MAX_UPLOAD_BYTES=1073741824
+      # locks the console; the port above is open to your network, so set it
+      - CYCLOPS_PASSWORD=${CYCLOPS_PASSWORD:-}
+      # the networks you protect, e.g. 10.0.0.0/8 (default: private addresses)
+      - CYCLOPS_HOME=${CYCLOPS_HOME:-}
     volumes:
       # persist the SQLite evidence/alert store across restarts
       - cyclops-data:/app/var
