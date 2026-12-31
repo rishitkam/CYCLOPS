@@ -32,49 +32,18 @@ SIH/
 │   ├── cyclops-console.html  # LIVE SOC console (canvas sim + real in-page maths). ~950 lines.
 │   ├── cyclops-dossier.html  # editorial brief (thesis, 8 cores, arch, scope, roadmap)
 │   └── cyclops-eval.html     # measured evaluation report (charts from real metrics)
-└── reference-impl/           # the REAL, runnable engine + eval harness (numpy only)
-    ├── requirements.txt       # numpy
-    ├── conftest.py            # puts reference-impl/ on sys.path for pytest
-    ├── demo.py                # `python3 demo.py` — detects all 4 threats + tamper demo
-    ├── README.md
-    ├── tests/                 # pytest suite (161 tests): types/halfflow/detectors/domains/ledger/pcap/pipeline
-    ├── halfsight/
-    │   ├── __init__.py        # exports Packet, UniFlow, Alert, Pipeline, FlowTable
-    │   ├── types.py           # Packet, UniFlow (a half-flow), Alert, shannon_entropy
-    │   ├── halfflow.py        # GHOSTFLOW + PULSE + VANTAGE (the flagship)
-    │   ├── caliber.py         # CALIBER split-conformal calibrator
-    │   ├── pcap.py            # REAL pcap read/write (pure-python + optional dpkt/scapy)
-    │   ├── ingest.py          # CLI: python3 -m halfsight.ingest <file.pcap>
-    │   ├── dga_families.py    # published DGA algorithms + real benign list (offline fallback)
-    │   ├── dga_model.py       # trained char-n-gram MLP (BABEL's DGA brain, numpy)
-    │   ├── dga_model.npz      # committed trained weights (~8MB float16) — loads at runtime
-    │   ├── pipeline.py        # FlowTable + Pipeline (glue)
-    │   ├── detectors/
-    │   │   ├── beaconing.py   # SPECTER (spectral, look-elsewhere-corrected)
-    │   │   ├── dga.py         # BABEL/DGA (FANCI-style, real-data-calibrated, length-gated)
-    │   │   ├── dns_tunnel.py  # BABEL/tunnel
-    │   │   ├── recon.py       # port scan + data exfiltration (exfil uses GHOSTFLOW)
-    │   │   └── floods.py      # FLOODLIGHT (flood/reflection) + HOURGLASS (slowloris)
-    │   └── evidence/
-    │       └── ledger.py      # WIRESEAL (Merkle + hash-chained signed ledger)
-    ├── eval/
-    │   ├── labeled.py         # seeded ground-truth traffic generators
-    │   ├── metrics.py         # P/R/F1, relative error, stats
-    │   ├── make_pcaps.py      # write labeled real .pcap files to pcaps/
-    │   ├── train_dga.py       # train + eval the DGA model on the real 25-family dataset
-    │   ├── validate_real.py   # run the pipeline on REAL downloaded attack captures (8/8)
-    │   ├── ci_gate.py         # CI regression gate: fails if F1 / FPR / DGA-AUC drop
-    │   ├── run_eval.py        # the harness (8 evals) → results/metrics.json
-    │   └── results/{metrics.json, dga_model_metrics.json, real_pcap_validation.json}
-    ├── pcaps/                 # generated labeled .pcaps (gitignored; make_pcaps regenerates)
-    │   └── real/              # REAL downloaded captures + fetch_real_captures.sh (gitignored)
-    └── datasets/              # real DGA + benign corpora (gitignored; fetch_datasets.sh pulls)
+├── halfsight/                # the engine (numpy only)
+├── backend/                  # FastAPI app around the engine
+├── frontend/                 # the console it serves
+├── eval/                     # training + evaluation, everything reproducible
+├── tests/                    # pytest suite
+├── datasets/ pcaps/          # fetch scripts only, the data itself is gitignored
+└── demo.py                   # `python3 demo.py`, detects the threats + tamper demo
 ```
 
 ## 3. Run it
 
 ```bash
-cd reference-impl
 pip install -r requirements.txt        # numpy only
 python3 demo.py                        # end-to-end detection + tamper demo
 pip install pytest && python3 -m pytest -q   # 161 unit tests (~15s)

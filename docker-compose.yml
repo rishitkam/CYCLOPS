@@ -11,7 +11,7 @@ services:
       - CYCLOPS_MAX_UPLOAD_BYTES=1073741824
     volumes:
       # persist the SQLite evidence/alert store across restarts
-      - cyclops-data:/app/reference-impl/backend
+      - cyclops-data:/app/var
     restart: unless-stopped
 
 volumes:

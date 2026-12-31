@@ -244,7 +244,7 @@ footer{padding:34px 0 0;border-top:1px solid var(--line);margin-top:26px;color:v
   </section>
 
   <footer>
-    Reproduce: <b style="color:var(--ink-dim)">cd reference-impl && python3 -m eval.run_eval 30</b> →
+    Reproduce: <b style="color:var(--ink-dim)">python3 -m eval.run_eval 30</b> →
     writes <b style="color:var(--ink-dim)">eval/results/metrics.json</b>. Seeded &amp; deterministic.<br>
     Run on a real capture: <b style="color:var(--ink-dim)">python3 -m eval.make_pcaps &amp;&amp; python3 -m halfsight.ingest pcaps/mixed.pcap</b> — parses genuine pcap bytes.<br>
     Retrain the DGA model: <b style="color:var(--ink-dim)">./datasets/fetch_datasets.sh &amp;&amp; python3 -m eval.train_dga</b> — 25 real families, held-out test.<br><br>

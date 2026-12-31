@@ -18,7 +18,7 @@ The profiler reports network behavior. It does not classify threats; detector ow
 
 ## Command-line monitor
 
-From `reference-impl/`:
+From the repo root:
 
 ```bash
 python -m halfsight.replay pcaps/benign.pcap --no-delay
@@ -102,7 +102,7 @@ The focused test suite covers:
 - malformed decoded input accounting
 - progress fractions and replay lifecycle state
 
-Run it from `reference-impl/`:
+Run it from the repo root:
 
 ```bash
 python -m unittest discover -s tests -v

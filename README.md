@@ -31,12 +31,11 @@ CYCLOPS is built the other way around. It treats the unseen return half as an **
 | 🖥️ **Live SOC console** | Interactive command console — watch CYCLOPS detect all four threats in sequence, with the Ghost-Half reconstruction, a real in-page Lomb-Scargle periodogram, explainable CALIBER alert cards, and a WIRESEAL tamper demo. | [`product/cyclops-console.html`](product/cyclops-console.html) · **[open ▶](https://claude.ai/code/artifact/9d977882-6f5b-4be5-9f34-ddaaaf6b8540)** |
 | 📄 **Dossier** | The editorial brief: the one-way thesis, all eight novel cores, architecture, honest differentiation, KPIs and roadmap. | [`product/cyclops-dossier.html`](product/cyclops-dossier.html) · **[open ▶](https://claude.ai/code/artifact/18b25c6e-2ea3-4ba9-a747-04258c4fd1de)** |
 | 📊 **Evaluation report** | The **measured** results (recall, calibration coverage, reconstruction error, jitter robustness, custody) rendered from a real eval run. | [`product/cyclops-eval.html`](product/cyclops-eval.html) · **[open ▶](https://claude.ai/code/artifact/81beb59b-05f1-451f-9aff-626cd23ba36f)** |
-| ⚙️ **Reference engine** | A **real, runnable** Python core (`halfsight`) that ingests one-directional traffic and produces scored, evidence-anchored alerts, plus a seeded eval harness. Not a mock — the detection maths runs. | [`reference-impl/`](reference-impl/) |
+| ⚙️ **Reference engine** | A **real, runnable** Python core (`halfsight`) that ingests one-directional traffic and produces scored, evidence-anchored alerts, plus a seeded eval harness. Not a mock — the detection maths runs. | [`halfsight/`](halfsight/) |
 
 ### Run the engine in 30 seconds
 
 ```bash
-cd reference-impl
 pip install -r requirements.txt      # numpy only
 python3 demo.py
 ```
@@ -77,7 +76,7 @@ python3 -m eval.train_dga           # trains the char-n-gram MLP, ~2 min, held-o
 
 ### Measured results (not asserted)
 
-Run `python3 -m eval.run_eval 30` in `reference-impl/` — seeded, labeled, one-directional traffic, ~3s:
+Run `python3 -m eval.run_eval 30` — seeded, labeled, one-directional traffic, ~3s:
 
 | Metric | Result | Notes |
 |---|---|---|

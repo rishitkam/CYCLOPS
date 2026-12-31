@@ -34,7 +34,7 @@ Keep this updated whenever an approach, name, threshold, or claim changes.
 
 - **D6 — Three artifacts + a runnable engine + an eval report**, not slides.
   (1) Live SOC console, (2) editorial Dossier, (3) Evaluation report — all HTML
-  artifacts; plus `reference-impl/` (real Python) and `eval/` (real harness).
+  artifacts; plus `halfsight/` (real Python) and `eval/` (real harness).
   Rationale: judges are impressed by *seeing it work* and by *measured* numbers.
 - **D7 — Visual identity: dark SIGINT/oscilloscope instrument.** Palette:
   near-black blue ground, signal-cyan accent (observed), ghost-violet (inferred),
@@ -47,7 +47,7 @@ Keep this updated whenever an approach, name, threshold, or claim changes.
   dashed, Assumed = grey. Used consistently in the Ghost-Half timeline and the
   CALIBER Observed/Inferred/Assumed alert card.
 
-## Engine (reference-impl/halfsight)
+## Engine (halfsight)
 
 - **D9 — Dependency-light (numpy only), stdlib crypto.** Runs anywhere in an
   enclave incl. constrained sensors. WIRESEAL uses hashlib/hmac (documented to
@@ -229,7 +229,7 @@ Keep this updated whenever an approach, name, threshold, or claim changes.
   removes ACK/timestamps so GHOSTFLOW degrades to the prior, but beacon timing
   survives. This turns the dossier's "graceful degradation" claim into measured data.
 - **D41 — pytest suite + CI regression gate (the anti-regression guardrail).** 30
-  tests in `reference-impl/tests/` cover every module (incl. the wrap-hardening and
+  tests in `tests/` cover every module (incl. the wrap-hardening and
   the Poisson-FP guard) and run in ~0.5s using the committed model + self-generated
   pcaps (no downloads). `.github/workflows/ci.yml` runs pytest + a synthetic eval and
   then `eval/ci_gate.py`, which **fails the build** if macro F1 < 0.90, false-alarm

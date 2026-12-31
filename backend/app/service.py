@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
-ENGINE_ROOT = Path(__file__).resolve().parents[2] / "reference-impl"
+ENGINE_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ENGINE_ROOT))
 
 from halfsight.pcap import read_pcap  # noqa: E402

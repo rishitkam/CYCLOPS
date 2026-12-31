@@ -13,7 +13,7 @@ Runs six evaluations over labeled, ground-truth, ONE-DIRECTIONAL traffic:
 
 Deterministic (seeded). Writes results/metrics.json and prints a report.
 
-Usage:  python3 -m eval.run_eval [trials]     (from reference-impl/)
+Usage:  python3 -m eval.run_eval [trials]     (from the repo root)
 """
 from __future__ import annotations
 

@@ -12,7 +12,7 @@ Status snapshot. Update the checkboxes and "Last updated" whenever state changes
 - [x] 13-agent design/research workflow → synthesized product **CYCLOPS** with 8 named cores.
 - [x] Full concept: thesis, pillars, architecture, differentiation, honest scope, roadmap.
 
-### Reference engine (`reference-impl/halfsight/`) — runs, `python3 demo.py`
+### Reference engine (`halfsight/`) — runs, `python3 demo.py`
 - [x] `types.py` — Packet / UniFlow (half-flow) / Alert; ACK-progression tracking.
 - [x] `halfflow.py` — GHOSTFLOW (ACK-derivative reverse-byte reconstruction) + PULSE
       (TS-clock liveness, passive RTT) + VANTAGE (role inference) + return posterior.
@@ -46,7 +46,7 @@ Status snapshot. Update the checkboxes and "Last updated" whenever state changes
 - [x] **Trained-model metrics:** ROC-AUC **0.970**, F1 0.90 @0.5, recall **94%** (vs heuristic 54%), 1% FPR operating point.
 - [x] Wired into BABEL (cached load); pipeline reordered so tunnel 2LDs are excluded from DGA scoring.
 
-### Evaluation (`reference-impl/eval/`) — runs, `python3 -m eval.run_eval 30`
+### Evaluation (`eval/`) — runs, `python3 -m eval.run_eval 30`
 - [x] `labeled.py` — seeded ground-truth generators (attacks + benign/flash-crowd/CDN/NTP + recon flows).
 - [x] `metrics.py` — P/R/F1, relative error, summary stats.
 - [x] `run_eval.py` — **7** evaluations, writes `results/metrics.json`.
@@ -67,7 +67,7 @@ Status snapshot. Update the checkboxes and "Last updated" whenever state changes
 - [x] Conformal degeneracy + exchangeability (moved to reconstruction intervals, randomized+shuffled, marginal-over-splits).
 
 ### Docs
-- [x] Top-level `README.md`, `reference-impl/README.md` (with eval section), `.gitignore`.
+- [x] Top-level `README.md`, `docs/engine.md` (with eval section), `.gitignore`.
 - [x] `decisions.md`, `progress.md`, `handoff.md` (this set).
 
 ## In progress / next 🔜
@@ -76,7 +76,7 @@ Status snapshot. Update the checkboxes and "Last updated" whenever state changes
 - [x] ~~Streaming ingest (chunked windows)~~ — **done** (`ingest.run_streaming` / `--stream`, bounded memory + global beacon pass).
 - [x] ~~Harden GHOSTFLOW for seq/TSval wrap, PAWS, delayed-ACK/Nagle~~ — **done** (serial arithmetic + TSval unwrap + PAWS filter).
 - [x] ~~Expand eval: PR curves + DoH/QUIC degradation~~ — **done** (DGA PR curve + avg-precision; measured degradation matrix).
-- [x] ~~Unit tests (`pytest`) + CI~~ — **done** (161 tests in `reference-impl/tests/`, GitHub Actions + `eval/ci_gate.py` regression gate).
+- [x] ~~Unit tests (`pytest`) + CI~~ — **done** (161 tests in `tests/`, GitHub Actions + `eval/ci_gate.py` regression gate).
 - [ ] (optional) Slide deck / 3-min pitch script for the on-stage demo.
 - [ ] (optional) Thin FastAPI backend wrapping the engine (for a live SOC UI).
 

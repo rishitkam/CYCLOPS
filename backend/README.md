@@ -1,6 +1,6 @@
 # CYCLOPS Backend API
 
-This is the Person 2 deliverable. It is the application bridge between the future UI and the real `reference-impl/halfsight` engine. PCAP uploads are streamed to a temporary file and queued so the HTTP worker is not blocked by CPU-heavy detection.
+This is the Person 2 deliverable. It is the application bridge between the future UI and the real `halfsight` engine. PCAP uploads are streamed to a temporary file and queued so the HTTP worker is not blocked by CPU-heavy detection.
 
 ## Run from the repository root
 

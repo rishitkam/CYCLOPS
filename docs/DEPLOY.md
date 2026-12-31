@@ -15,8 +15,7 @@ click **verify** on any alert to check its WIRESEAL seal.
 ## Run without Docker
 
 ```bash
-pip install -r reference-impl/backend/requirements.txt
-cd reference-impl
+pip install -r backend/requirements.txt
 uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
 
@@ -38,7 +37,7 @@ Then open http://localhost:8000.
 |---|---|---|
 | `CYCLOPS_MAX_UPLOAD_BYTES` | `1073741824` (1 GiB) | max capture upload size |
 
-The SQLite alert/evidence store lives in `reference-impl/backend/` and is
+The SQLite alert/evidence store lives in `backend/` and is
 persisted via the `cyclops-data` volume in `docker-compose.yml`.
 
 ## Production notes (roadmap, not required for the demo)

@@ -14,13 +14,12 @@ git checkout develop
 ## 2. Install (engine only — just numpy)
 
 ```bash
-pip install -r reference-impl/requirements.txt
+pip install -r requirements.txt
 ```
 
 ## 3. Run it
 
 ```bash
-cd reference-impl
 
 python demo.py                 # end-to-end: synth traffic -> detect -> tamper proof
 python -m eval.run_eval 30     # the headline evals -> eval/results/metrics.json
@@ -50,14 +49,14 @@ Datasets/pcaps are gitignored on purpose. Only these two commands need them:
 Has its own dependencies (FastAPI, etc.):
 
 ```bash
-pip install -r reference-impl/backend/requirements.txt
-cd reference-impl/backend && uvicorn app.main:app --reload
+pip install -r backend/requirements.txt
+cd backend && uvicorn app.main:app --reload
 ```
 
 ## Layout
 
 ```
-reference-impl/
+
 ├── halfsight/        # the engine (8 cores) — the real detector
 ├── eval/             # eval harness + regression gate + trained-model metrics
 ├── tests/            # 37 pytest tests

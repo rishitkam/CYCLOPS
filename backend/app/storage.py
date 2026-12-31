@@ -13,7 +13,8 @@ class Storage:
     """Persist API state without coupling the detection engine to a database."""
 
     def __init__(self) -> None:
-        default_path = Path(__file__).resolve().parents[1] / "cyclops.db"
+        default_path = Path(__file__).resolve().parents[2] / "var" / "cyclops.db"
+        default_path.parent.mkdir(parents=True, exist_ok=True)
         url = os.getenv("DATABASE_URL", f"sqlite:///{default_path}")
         if url.startswith("postgres://"):
             url = "postgresql+psycopg://" + url[len("postgres://"):]

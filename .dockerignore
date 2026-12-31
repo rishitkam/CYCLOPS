@@ -5,8 +5,7 @@
 .github/
 .venv/
 venv/
-reference-impl/pcaps/
-reference-impl/datasets/*.csv
-reference-impl/datasets/*.txt
+pcaps/
+datasets/
 product/
 *.md

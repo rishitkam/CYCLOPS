@@ -1,4 +1,4 @@
-"""Ensure `halfsight` and `eval` import when pytest runs from reference-impl/."""
+"""Ensure `halfsight` and `eval` import when pytest runs from the repo root."""
 import os
 import sys
 

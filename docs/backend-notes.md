@@ -99,7 +99,7 @@ GET /api/jobs/{job_id}
 
 ### 4. HalfSight engine integration
 
-Connected the backend to the real engine under `reference-impl/halfsight`.
+Connected the backend to the real engine under `halfsight`.
 
 The backend uses:
 
@@ -414,7 +414,7 @@ In another PowerShell window:
 ```powershell
 cd C:\Users\USER\Downloads\SIH\SIH
 curl.exe -X POST `
-  -F "file=@reference-impl\pcaps\mixed.pcap" `
+  -F "file=@pcaps\mixed.pcap" `
   http://127.0.0.1:8000/api/pcap/upload
 ```
 
@@ -431,7 +431,7 @@ Do not type the literal text `YOUR_REAL_ID`; replace it with the actual returned
 The backend was tested against the repository capture:
 
 ```text
-Capture: reference-impl/pcaps/mixed.pcap
+Capture: pcaps/mixed.pcap
 Packets processed: 1,512
 Flows created: 810
 Alerts generated: 15
