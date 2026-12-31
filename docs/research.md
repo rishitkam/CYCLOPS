@@ -39,7 +39,15 @@ A round trip can be timed from one side only.
   repeats every round trip. Autocorrelate packets-per-millisecond over 500 ms and the
   peak lag is the RTT. If the peak is weak, or the link is saturated, say nothing.
 
-Reported accuracy in (1): about 90% of estimates within 10% or 5 ms.
+Reported accuracy in (1): about 90% of estimates within 10% or 5 ms. Ours, on 2.6 million
+round trips of a real campus: 76%.
+
+**What a receipt cannot tell you.** An acknowledgement counts what arrived, not what was sent.
+On day 3 of CTU-13 our range for replies of 100 kB to 1 MB held only 67% of the time, against
+95% or better on every other day. The cause was one outside machine guessing remote desktop
+passwords on many campus computers. It hung up in the middle of every answer, so the end of
+each was sent and never received. Nobody had labelled that attack. We found it by asking why
+our numbers were wrong.
 
 ## Not fooling ourselves (3, 5, 9, 10)
 
