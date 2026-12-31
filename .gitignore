@@ -21,6 +21,7 @@ datasets/*
 !datasets/*.sh
 !datasets/*.py
 !datasets/*.md
+!datasets/mcfp.json
 
 # runtime state: databases, ledgers and signing keys never go in git
 *.db

@@ -1,0 +1,980 @@
+[
+{
+"dir": "CTU-Malware-Capture-Botnet-273-1",
+"file": "2017-06-24_win12.pcap",
+"family": "Trickbot",
+"mb": 44.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-324-1",
+"file": "2018-01-30_win13.pcap",
+"family": "Trickbot",
+"mb": 33.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-266-1",
+"file": "2017-06-24_win5.pcap",
+"family": "Trickbot",
+"mb": 76.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-302-1",
+"file": "2017-08-03_win6.pcap",
+"family": "Trickbot",
+"mb": 6.4
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-277-1",
+"file": "2017-06-24_win18.pcap",
+"family": "Trickbot",
+"mb": 52.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-259-1",
+"file": "2017-05-15_win8.pcap",
+"family": "Dridex",
+"mb": 7.4
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-153-1",
+"file": "2016-02-12-capture_win4.pcap",
+"family": "Dridex",
+"mb": 16.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-251-1",
+"file": "2016-05-11_win4.pcap",
+"family": "Dridex",
+"mb": 31.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-107-1",
+"file": "2015-03-09_capture-win6.pcap",
+"family": "Dridex",
+"mb": 11.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-113-1",
+"file": "2015-03-12_capture-win6.pcap",
+"family": "Dridex",
+"mb": 16.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-108-1",
+"file": "2015-03-09_capture-win7.pcap",
+"family": "Cridex",
+"mb": 11.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-109-1",
+"file": "2015-03-09_capture-win8.pcap",
+"family": "Cridex",
+"mb": 93.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-67-3",
+"file": "2014-06-30_capture-win14.pcap",
+"family": "Cridex",
+"mb": 242.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-61-2",
+"file": "2014-06-06_capture-win13.pcap",
+"family": "Sality",
+"mb": 40.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-61-3",
+"file": "2014-06-30_capture-win13.pcap",
+"family": "Sality",
+"mb": 126.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-66-1",
+"file": "2014-04-07_capture-win13.pcap",
+"family": "Sality",
+"mb": 395.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-368-2",
+"file": "2019-05-09-capture_win2.pcap",
+"family": "Sality",
+"mb": 730.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-276-2",
+"file": "2017-06-24_win17.pcap",
+"family": "Emotet",
+"mb": 21.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-271-1",
+"file": "2017-06-24_win10.pcap",
+"family": "Emotet",
+"mb": 59.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-264-1",
+"file": "2017-06-24_win3.pcap",
+"family": "Emotet",
+"mb": 83.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-114-3",
+"file": "2015-06-07_capture-win2.pcap",
+"family": "Emotet",
+"mb": 40.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-119-2",
+"file": "2015-06-07_capture-win3.pcap",
+"family": "Emotet",
+"mb": 30.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-122-2",
+"file": "2015-06-07_capture-win6.pcap",
+"family": "Emotet",
+"mb": 28.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-25-3",
+"file": "2014-02-07_capture-win3.pcap",
+"family": "Zeus",
+"mb": 0.8
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-25-4",
+"file": "2014-02-10_capture-win3.pcap",
+"family": "Zeus",
+"mb": 29.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-165-1",
+"file": "2016-05-27_capture-win2.pcap",
+"family": "Zeus",
+"mb": 213.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-78-2",
+"file": "2014-06-06_capture-win8.pcap",
+"family": "Zeus",
+"mb": 2400.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-312-1",
+"file": "capture_win11.pcap",
+"family": "Zeus",
+"mb": 1.4
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-290-1",
+"file": "2017-07-11_capture-win2.pcap",
+"family": "WannaCry",
+"mb": 3.1
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-292-1",
+"file": "2017-07-11_capture-win2.pcap",
+"family": "WannaCry",
+"mb": 6.3
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-256-1",
+"file": "2017-05-15_win4.pcap",
+"family": "WannaCry",
+"mb": 13.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-253-1",
+"file": "2017-05-14_win10.pcap",
+"family": "WannaCry",
+"mb": 11.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-252-1",
+"file": "2017-05-14_win10.pcap",
+"family": "WannaCry",
+"mb": 0.5
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-298-1",
+"file": "2017-07-13_capture-win2.pcap",
+"family": "NotPetya",
+"mb": 1.4
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-288-1",
+"file": "2017-07-11_capture-win2.pcap",
+"family": "NotPetya",
+"mb": 0.7
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-110-2",
+"file": "2014-03-09_capture-win9.pcap",
+"family": "Htbot",
+"mb": 24.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-112-1",
+"file": "2015-03-09_capture-win11.pcap",
+"family": "Htbot",
+"mb": 68.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-110-1",
+"file": "2015-03-09_capture-win9.pcap",
+"family": "Htbot",
+"mb": 83.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-373-1",
+"file": "2018-12-09_capture-win7.pcap",
+"family": "Htbot",
+"mb": 69.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-348-1",
+"file": "2018-04-04_win20.pcap",
+"family": "Htbot",
+"mb": 804.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-162-1",
+"file": "2016-05-29_capture-win5.pcap",
+"family": "Upatre",
+"mb": 1.5
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-314-1",
+"file": "capture_win13.pcap",
+"family": "Upatre",
+"mb": 1.4
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-143-1",
+"file": "2015-10-23_win6.pcap",
+"family": "Upatre",
+"mb": 6.6
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-162-2",
+"file": "2016-05-29_capture-win5.pcap",
+"family": "Upatre",
+"mb": 53.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-129-1",
+"file": "2015-06-30_capture-win20.pcap",
+"family": "Upatre",
+"mb": 2.3
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-169-1",
+"file": "2016-08-04_capture-win3.pcap",
+"family": "Miuref",
+"mb": 39.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-127-1",
+"file": "2015-06-07_capture-win8.pcap",
+"family": "Miuref",
+"mb": 16.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-173-1",
+"file": "2016-08-03_win5.pcap",
+"family": "Miuref",
+"mb": 116.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-127-2",
+"file": "2015-07-08_capture-win8.pcap",
+"family": "Miuref",
+"mb": 97.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-409-3",
+"file": "2021-11-19_win4.pcap",
+"family": "Hancitor",
+"mb": 9.7
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-409-1",
+"file": "2021-11-15_win4.pcap",
+"family": "Hancitor",
+"mb": 19.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-409-2",
+"file": "2021-11-15_win5.pcap",
+"family": "Hancitor",
+"mb": 19.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-409-4",
+"file": "2021-11-29_win5.pcap",
+"family": "Hancitor",
+"mb": 35.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-149-1",
+"file": "2015-12-09_capture-win4.pcap",
+"family": "Kelihos",
+"mb": 201.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-149-2",
+"file": "2015-12-09_capture-win4.pcap",
+"family": "Kelihos",
+"mb": 186.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-3",
+"file": "2013-08-20_capture-win15.pcap",
+"family": "Kelihos",
+"mb": 409.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-185-1",
+"file": "2016-09-09_win1.pcap",
+"family": "Rasftuby",
+"mb": 5.7
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-188-2",
+"file": "2016-09-22_win3.pcap",
+"family": "Rasftuby",
+"mb": 171.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-189-2",
+"file": "2017-06-07_win17.pcap",
+"family": "Vawtrak",
+"mb": 399.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-189-1",
+"file": "2016-09-26_win7.pcap",
+"family": "Vawtrak",
+"mb": 1000.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-303-1",
+"file": "2017-08-12_capture-win2.pcap",
+"family": "Sathurbot",
+"mb": 244.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-301-1",
+"file": "capture_win2.pcap",
+"family": "Sathurbot",
+"mb": 1900.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-116-1",
+"file": "2012-05-25-capture-1.pcap",
+"family": "Kazy",
+"mb": 12.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-116-2",
+"file": "2012-05-25-captura-2.pcap",
+"family": "Kazy",
+"mb": 13.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-163-1",
+"file": "2016-06-02_capture-win6.pcap",
+"family": "Kazy",
+"mb": 1.5
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-116-4",
+"file": "2012-05-25-capture1.pcap",
+"family": "Kazy",
+"mb": 106.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-140-1",
+"file": "2015-10-23_win11.pcap",
+"family": "Bunitu",
+"mb": 222.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-141-1",
+"file": "2015-23-10_win10.pcap",
+"family": "Bunitu",
+"mb": 323.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-158-1",
+"file": "2015-05-01_capture-win2.pcap",
+"family": "Tinba",
+"mb": 52.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-160-1",
+"file": "2015-05-01_capture-win8.pcap",
+"family": "Tinba",
+"mb": 54.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-166-1",
+"file": "2016-04-29_win-3.pcap",
+"family": "Tinba",
+"mb": 155.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-225-1",
+"file": "capture_win1.pcap",
+"family": "Tinba",
+"mb": 171.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-168-1",
+"file": "2016-07-30_capture-win1.pcap",
+"family": "Andromeda",
+"mb": 69.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-168-2",
+"file": "2016-08-03_win-1.pcap",
+"family": "Andromeda",
+"mb": 364.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-170-1",
+"file": "capture-win6.pcap",
+"family": "Necurs",
+"mb": 20.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-176-1",
+"file": "2016-07-07_win10.pcap",
+"family": "Necurs",
+"mb": 57.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-179-1",
+"file": "2016-06-22_win13.pcap",
+"family": "Barys",
+"mb": 4.5
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-174-1",
+"file": "2016-08-05_win6.pcap",
+"family": "Barys",
+"mb": 1500.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-182-1",
+"file": "2016-06-22_win17.pcap",
+"family": "Razy",
+"mb": 4.5
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-274-1",
+"file": "2017-04-24_win13.pcap",
+"family": "Razy",
+"mb": 20.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-187-1",
+"file": "2016-09-19_win1.pcap",
+"family": "LuminosityLink",
+"mb": 58.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-187-2",
+"file": "2016-10-13_capture_win1.pcap",
+"family": "LuminosityLink",
+"mb": 240.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-190-1",
+"file": "2016-09-28_capture_win17.pcap",
+"family": "Cerber",
+"mb": 14.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-184-1",
+"file": "2016-07-29_winn3.pcap",
+"family": "Cerber",
+"mb": 55.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-190-2",
+"file": "2016-09-28_capture_win16.pcap",
+"family": "Cerber",
+"mb": 426.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-310-1",
+"file": "capture_win9.pcap",
+"family": "Yakes",
+"mb": 1.5
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-104-1",
+"file": "2015-03-09_capture_win3.pcap",
+"family": "Yakes",
+"mb": 22.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-203-1",
+"file": "2016-11-24_win8.pcap",
+"family": "Yakes",
+"mb": 867.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-219-1",
+"file": "capture_win9.pcap",
+"family": "Kovter",
+"mb": 31.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-219-2",
+"file": "2017-2-22_win3.pcap",
+"family": "Kovter",
+"mb": 362.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-226-2",
+"file": "2017-02-27_win16.pcap",
+"family": "Netsky",
+"mb": 892.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-226-1",
+"file": "2017-2-27_win5.pcap",
+"family": "Netsky",
+"mb": 1100.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-230-1",
+"file": "2017-3-8_win5.pcap",
+"family": "njRAT",
+"mb": 15.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-230-2",
+"file": "2018-02-15_win7.pcap",
+"family": "njRAT",
+"mb": 44.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-117-1",
+"file": "2015-04-11_capture-win3.pcap",
+"family": "njRAT",
+"mb": 46.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-120-1",
+"file": "2015-04-22_capture-win4.pcap",
+"family": "njRAT",
+"mb": 9.4
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-320-1",
+"file": "2017-12-18_win2.pcap",
+"family": "CCleaner",
+"mb": 384.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-320-2",
+"file": "2018-01-30_win17.pcap",
+"family": "CCleaner",
+"mb": 452.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-329-1",
+"file": "2018-02-02_win5.pcap",
+"family": "Coinminer",
+"mb": 4.9
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-367-1",
+"file": "2018-10-9_win4.pcap",
+"family": "Coinminer",
+"mb": 10.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-338-1",
+"file": "2018-02-23_win13.pcap",
+"family": "Coinminer",
+"mb": 53.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-351-1",
+"file": "2018-05-03_win11.pcap",
+"family": "Coinminer",
+"mb": 174.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-347-1",
+"file": "2018-04-04_win16.pcap",
+"family": "Coinminer",
+"mb": 251.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-353-1",
+"file": "2018-05-07_capture.pcap",
+"family": "Simda",
+"mb": 31.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-355-1",
+"file": "2018-05-07_capture-win6.pcap",
+"family": "Simda",
+"mb": 2800.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-135-1",
+"file": "2015-09-10_winlinux.pcap",
+"family": "STLRat",
+"mb": 497.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-137-1",
+"file": "2015-10-04.win.pcap",
+"family": "Bab0",
+"mb": 54.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-138-1",
+"file": "2013-06-08_capture1.pcap",
+"family": "Flu",
+"mb": 1400.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-142-1",
+"file": "2015-10-23_win7.pcap",
+"family": "Shifu",
+"mb": 236.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-146-1",
+"file": "2015-10-23_win3.pcap",
+"family": "AridViper",
+"mb": 21.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-147-1",
+"file": "2015-10-23_win2.pcap",
+"family": "Avzhan",
+"mb": 13.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-148-1",
+"file": "2015-10-23_capture-win8.pcap",
+"family": "Zusy",
+"mb": 47.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-151-1",
+"file": "2016-01-12-capture_win7.pcap",
+"family": "Gh0st",
+"mb": 6.4
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-156-1",
+"file": "2016-29-4_capture-win4.pcap",
+"family": "Regin",
+"mb": 57.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-157-1",
+"file": "2015-05-01_linux-1.pcap",
+"family": "LinuxBot",
+"mb": 70.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-167-1",
+"file": "2016-05-27_win-4.pcap",
+"family": "Storm",
+"mb": 756.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-183-1",
+"file": "2016-07-29_win.pcap",
+"family": "Locky",
+"mb": 1.1
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-214-1",
+"file": "2016-12-30_win12.pcap",
+"family": "Locky",
+"mb": 259.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-221-2",
+"file": "2017-02-27_win12.pcap",
+"family": "Locky",
+"mb": 607.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-198-1",
+"file": "2016-11-4_win11.pcap",
+"family": "Allaple",
+"mb": 384.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-231-1",
+"file": "2017-02-27_win15.pcap",
+"family": "Corebot",
+"mb": 167.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-313-1",
+"file": "capture_win12.pcap",
+"family": "Ursnif",
+"mb": 149.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-31",
+"file": "2014-01-10_capture-win7.pcap",
+"family": "Ursnif",
+"mb": 1800.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-343-1",
+"file": "2018-04-03_win6.pcap",
+"family": "Ramnit",
+"mb": 3.2
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-345-1",
+"file": "2018-04-03_win11.pcap",
+"family": "Cobalt",
+"mb": 143.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-115-1",
+"file": "2015-04-09_capture-win3.pcap",
+"family": "VolatileCedar",
+"mb": 47.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-4",
+"file": "2013-08-20_capture-win2.pcap",
+"family": "Pushdo",
+"mb": 2500.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-402-1",
+"file": "2021-02-26_capture.pcap",
+"family": "Formbook",
+"mb": 16.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-407-1",
+"file": "2021-08-16_gmfresco10.pcap",
+"family": "Flubot",
+"mb": 5.5
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-69",
+"file": "2014-04-07_capture-win17.pcap",
+"family": "Caphaw",
+"mb": 650.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-90",
+"file": "192.168.3.104-unvirus.pcap",
+"family": "Conficker",
+"mb": 13.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-91",
+"file": "capture.botnet2.infected.1.pcap",
+"family": "Conficker",
+"mb": 26.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-92",
+"file": "192.168.3.104-eldorado2-1.pcap",
+"family": "Rbot",
+"mb": 11.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-224-1",
+"file": "capture_win11.pcap",
+"family": "Gootkit",
+"mb": 52.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-318-1",
+"file": "2017-11-22_win4.pcap",
+"family": "MagicHound",
+"mb": 353.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-280-1",
+"file": "2017-06-24_win22.pcap",
+"family": "Pony",
+"mb": 10.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-350-1",
+"file": "2018-05-03_win16.pcap",
+"family": "Mansabo",
+"mb": 170.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-262-1",
+"file": "2017-05-15_win16.pcap",
+"family": "Sennoma",
+"mb": 261.0
+},
+{
+"dir": "CTU-Malware-Capture-Botnet-282-1",
+"file": "2017-07-06_capture-win3.pcap",
+"family": "Strictor",
+"mb": 0.5
+},
+{
+"dir": "CTU-Normal-12",
+"file": "2013-12-17_capture1.pcap",
+"family": "normal",
+"mb": 809.0
+},
+{
+"dir": "CTU-Normal-13",
+"file": "2017-07-03_capture-win2.pcap",
+"family": "normal",
+"mb": 0.5
+},
+{
+"dir": "CTU-Normal-14",
+"file": "2017-07-23_capture-winFull.pcap",
+"family": "normal",
+"mb": 403.0
+},
+{
+"dir": "CTU-Normal-18",
+"file": "2017-09-05_capture-win4.pcap",
+"family": "normal",
+"mb": 16.0
+},
+{
+"dir": "CTU-Normal-20",
+"file": "2017-04-30_win-normal.pcap",
+"family": "normal",
+"mb": 269.0
+},
+{
+"dir": "CTU-Normal-21",
+"file": "2017-05-02_kali-normal.pcap",
+"family": "normal",
+"mb": 297.0
+},
+{
+"dir": "CTU-Normal-22",
+"file": "2017-05-02_kali-normal.pcap",
+"family": "normal",
+"mb": 1600.0
+},
+{
+"dir": "CTU-Normal-23",
+"file": "2017-04-18_win-normal.pcap",
+"family": "normal",
+"mb": 281.0
+},
+{
+"dir": "CTU-Normal-24",
+"file": "2017-04-19_win-normal.pcap",
+"family": "normal",
+"mb": 202.0
+},
+{
+"dir": "CTU-Normal-25",
+"file": "2017-04-25_win-normal.pcap",
+"family": "normal",
+"mb": 482.0
+},
+{
+"dir": "CTU-Normal-26",
+"file": "2017-04-28_normal.pcap",
+"family": "normal",
+"mb": 113.0
+},
+{
+"dir": "CTU-Normal-27",
+"file": "2017_04_30-normal.pcap",
+"family": "normal",
+"mb": 424.0
+},
+{
+"dir": "CTU-Normal-28",
+"file": "2017-05-01_normal.pcap",
+"family": "normal",
+"mb": 137.0
+},
+{
+"dir": "CTU-Normal-29",
+"file": "2017-05-01_normal.pcap",
+"family": "normal",
+"mb": 436.0
+},
+{
+"dir": "CTU-Normal-30",
+"file": "2017-05-01_normal.pcap",
+"family": "normal",
+"mb": 833.0
+},
+{
+"dir": "CTU-Normal-31",
+"file": "2017-05-01_normal.pcap",
+"family": "normal",
+"mb": 725.0
+},
+{
+"dir": "CTU-Normal-32",
+"file": "2017-05-02_normal.pcap",
+"family": "normal",
+"mb": 822.0
+},
+{
+"dir": "CTU-Normal-33",
+"file": "capture-new-Windows-7-Full.pcap",
+"family": "normal",
+"mb": 280.0
+},
+{
+"dir": "CTU-Normal-4-only-DNS",
+"file": "2015-03-24_capture1-only-dns.pcap",
+"family": "normal",
+"mb": 0.8
+},
+{
+"dir": "CTU-Normal-6-filtered",
+"file": "2013-10-21_capture-1-only-dns.pcap",
+"family": "normal",
+"mb": 0.3
+},
+{
+"dir": "CTU-Normal-7",
+"file": "2013-12-17_capture1.pcap",
+"family": "normal",
+"mb": 398.0
+},
+{
+"dir": "CTU-Normal-8-1",
+"file": "2016-09-13_win16.pcap",
+"family": "normal",
+"mb": 0.7
+},
+{
+"dir": "CTU-Normal-8-2",
+"file": "2016-09-13_win16.pcap",
+"family": "normal",
+"mb": 0.6
+},
+{
+"dir": "CTU-Normal-9",
+"file": "2016-09-13_win16.pcap",
+"family": "normal",
+"mb": 0.6
+}
+]
