@@ -17,7 +17,16 @@ console = ["fastapi", "uvicorn", "websockets", "python-multipart", "sqlalchemy"]
 cyclops = "halfsight.cli:main"
 
 [tool.setuptools]
-packages = ["halfsight", "halfsight.detectors", "halfsight.evidence", "backend", "backend.app"]
+packages = ["halfsight", "halfsight.detectors", "halfsight.evidence", "backend", "backend.app",
+            "backend.app.pages", "backend.app.measured", "backend.app.samples"]
+
+[tool.setuptools.package-dir]
+"backend.app.pages" = "frontend"
+"backend.app.measured" = "eval/results"
+"backend.app.samples" = "pcaps/real"
 
 [tool.setuptools.package-data]
 halfsight = ["**/*.json", "**/*.npz"]
+"backend.app.pages" = ["*"]
+"backend.app.measured" = ["*.json"]
+"backend.app.samples" = ["campus-one-infected.*"]

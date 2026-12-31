@@ -8,8 +8,9 @@ from typing import Any, Iterable, Iterator
 from sqlalchemy import (JSON, Column, Float, Integer, MetaData, String, Table, create_engine,
                         delete, func, insert, select, update)
 
-STATE_DIR = Path(os.getenv("CYCLOPS_STATE_DIR",
-                           str(Path(__file__).resolve().parents[2] / "var")))
+from .where import STATE
+
+STATE_DIR = Path(os.getenv("CYCLOPS_STATE_DIR", str(STATE)))
 
 
 def _normalise(url: str) -> str:

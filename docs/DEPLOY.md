@@ -60,7 +60,7 @@ Alerts, evidence and the signing key live in the `cyclops-data` volume.
 |---|---|---|
 | `CYCLOPS_HOME` | private addresses | the networks you protect |
 | `CYCLOPS_PASSWORD` | none | locks the console |
-| `CYCLOPS_STATE_DIR` | `var/` | database and signing key. Back up the key: without it, new evidence is signed by a new sensor |
+| `CYCLOPS_STATE_DIR` | `var/`, or `~/.cyclops` when installed from a package | database and signing key. Back up the key: without it, new evidence is signed by a new sensor |
 | `DATABASE_URL` | SQLite in the state folder | a PostgreSQL address, if you want one |
 | `CYCLOPS_MAX_UPLOAD_BYTES` | 1 GiB | largest capture the console accepts |
 

@@ -10,7 +10,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-RESULTS = Path(os.getenv("CYCLOPS_RESULTS", str(Path(__file__).resolve().parents[2] / "eval" / "results")))
+from .where import folder
+
+RESULTS = Path(os.getenv("CYCLOPS_RESULTS", str(folder("eval/results", "measured"))))
 
 # CTU-13 days we learned something from while building. 1, 2, 3 and 9 were opened once, at the end.
 STUDIED = {5: "tuned on", 7: "tuned on", 11: "tuned on"} | dict.fromkeys((4, 6, 8, 10, 12, 13), "looked at")

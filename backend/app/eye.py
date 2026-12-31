@@ -14,8 +14,9 @@ from halfsight.pcap import read_pcap
 from halfsight.pipeline import MODEL_ID, MODEL_VERSION, Pipeline
 
 from .evidence import SENSOR_ID, EvidenceStore
+from .where import folder
 
-SAMPLES = Path(os.getenv("CYCLOPS_SAMPLES", str(Path(__file__).resolve().parents[2] / "pcaps" / "real")))
+SAMPLES = Path(os.getenv("CYCLOPS_SAMPLES", str(folder("pcaps/real", "samples"))))
 MAX_ROWS = 100
 MAX_KEPT = 20                   # demos held in memory, oldest dropped first
 

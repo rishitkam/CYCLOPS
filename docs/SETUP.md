@@ -12,6 +12,17 @@ pip install -e ".[console]"
 
 The engine alone needs only numpy and cryptography. `[console]` adds the web console.
 
+To carry it to a machine without the repository, build one file and install that. The console,
+the results and the campus capture are inside it.
+
+```bash
+pip install build
+python -m build --wheel
+pip install "dist/cyclops_ndr-0.5.0-py3-none-any.whl[console]"
+```
+
+Its database and signing key go to `~/.cyclops`.
+
 ## Check that it works
 
 ```bash
