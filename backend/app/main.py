@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import eye
+from . import eye, results
 from .service import CyclopsService
 
 app = FastAPI(title="CYCLOPS API", version="0.5.0", docs_url=None, redoc_url=None,
@@ -35,6 +35,7 @@ async def security_headers(request, call_next):
     response.headers["Content-Security-Policy"] = CSP
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers.setdefault("Cache-Control", "no-cache")    # ask first, or an upgrade shows yesterday's page
     return response
 
 
@@ -163,6 +164,12 @@ async def upload_pcap(file: UploadFile = File(...)):
     path, name = await _save(file, MAX_UPLOAD)
     return JSONResponse(status_code=202, content={"job_id": service.submit_file(path, name),
                                                   "status": "queued"})
+
+
+@app.get("/api/results")
+def get_results():
+    """Measured numbers from eval/results, for the results page."""
+    return results.summary()
 
 
 @app.get("/api/samples")

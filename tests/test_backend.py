@@ -275,3 +275,16 @@ def test_the_ranking_reaches_the_console_and_raises_nothing(state):
         t = c.get("/api/status").json()["triage"]
     assert t["judged"] == 9 and [m["place"] for m in t["machines"]] == list(range(1, 10))
     assert not any(a["detector"] == "triage" for a in app.service.snapshot()["alerts"])
+
+
+def test_results_page_shows_only_measured_numbers(state, monkeypatch):
+    monkeypatch.setenv("CYCLOPS_RESULTS", str(state / "nowhere"))
+    with TestClient(boot().app) as c:
+        assert c.get("/api/results").json() == {}           # nothing measured, nothing claimed
+    monkeypatch.delenv("CYCLOPS_RESULTS")
+    with TestClient(boot().app) as c:
+        d = c.get("/api/results").json()
+        assert c.get("/results.js").headers["cache-control"] == "no-cache"
+    sealed = d["families"]["sealed"]
+    assert sealed["raised_loudly"] <= sealed["noticed_at_all"] <= sealed["families"]
+    assert all(x["seen_only"] <= 1 for x in d["ranking"]["days"]) and d["price"] and d["names"]["browsing"]

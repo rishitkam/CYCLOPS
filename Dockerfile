@@ -10,6 +10,7 @@ COPY requirements.txt ./
 COPY halfsight/ ./halfsight/
 COPY backend/ ./backend/
 COPY frontend/ ./frontend/
+COPY eval/results/ ./eval/results/
 
 RUN pip install --no-cache-dir -r backend/requirements.txt
 

@@ -3,6 +3,7 @@
 :root {
   --bg: #0c0f13; --raised: #13181e; --line: #262e38; --ink: #e9edf1; --soft: #9aa7b5;
   --seen: #5fd3c4; --built: #ab9dff; --loud: #ff7a6b; --good: #7ed99a;
+  --seen-fill: #23a08f; --built-fill: #8a78ee;   /* deeper, for solid bars */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: dark;
 }
@@ -56,6 +57,9 @@ details summary { padding: 1rem 0 .6rem; cursor: pointer; }
 .bar > i { display: block; block-size: 100%; background: var(--seen); border-radius: 2px; }
 .bar.loud { border-color: var(--line); border-style: solid; }
 .bar.loud > i { background: var(--loud); }
+.bar.seen, .bar.built { border: 0; background: var(--line); }
+.bar.seen > i { background: var(--seen-fill); border-radius: 0 4px 4px 0; }
+.bar.built > i { background: var(--built-fill); border-radius: 0 4px 4px 0; }
 
 /* forms */
 .controls { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem 1.4rem; }
@@ -136,3 +140,19 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.6rem 2.4rem; margin-block: 1rem 2rem; }
 .figures strong { display: block; font-size: 2rem; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .figures span { color: var(--soft); font-size: .875rem; }
+
+/* field results */
+#results-out section { margin-block-start: 3.5rem; }
+#results-out section > h2 { margin-block: 0 .5rem; font-size: 1.4rem; line-height: 1.25; }
+#results-out h3 { margin: 0 0 .2rem; font-size: 1rem; }
+#results-out .table { max-block-size: none; margin-block: 1rem; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1.8rem 3rem; margin-block: 1.2rem; }
+.line { margin-block: .7rem; }
+.wrap { white-space: normal; }
+td .bar { min-inline-size: 7rem; }
+.key { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--soft); font-size: .875rem; }
+.swatch { inline-size: .8rem; block-size: .8rem; border-radius: 3px; }
+.swatch.seen { background: var(--seen-fill); }
+.swatch.built { background: var(--built-fill); margin-inline-start: 1rem; }
+.blind { max-inline-size: 70ch; padding-inline-start: 1.2rem; }
+.blind li { padding-block: .3rem; }

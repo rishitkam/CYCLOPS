@@ -1,4 +1,107 @@
-import { api, fill, h } from "./lib.js";
+// The results page. Every number comes from /api/results, which reads what the evaluation
+// scripts wrote. A section whose file is missing is left out, not filled in.
+import { api, bar, fill, h, num, pct, size } from "./lib.js";
+
+const cell = (label, cls, ...text) => h("td", { "data-label": label, class: cls }, ...text);
+const long = s => s == null ? "never" : s < 120 ? `${Math.round(s)} s` : s < 7200 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+const under = x => `${Math.max(0.01, Math.ceil(x * 10000) / 100)}%`;
+const share = x => `${(x * 100).toFixed(1)}%`;
+const THREATS = { port_scan: "scan", dga_domain: "made-up domains", c2_beaconing: "calling home", udp_flood: "UDP flood", syn_flood: "SYN flood",
+  icmp_flood: "ping flood", dns_tunnelling: "DNS tunnel", data_exfiltration: "data leaving", encrypted_c2: "hidden in TLS" };
+
+function table(caption, heads, rows) {
+  return h("div", { class: "table", tabindex: "0", role: "region", "aria-label": caption },
+    h("table", {}, h("caption", {}, caption),
+      h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { scope: "col", class: i && "n" }, t)))),
+      h("tbody", {}, rows)));
+}
+
+function figures(d) {
+  const { campus, families, rebuilt } = d;
+  const tile = (value, label) => h("div", {}, h("strong", {}, value), h("span", {}, label));
+  return h("div", { class: "figures" },
+    campus && tile(num(campus.packets), `real packets from a working university, one direction only, over ${campus.hours} hours`),
+    campus && tile(campus.others_loud_per_hour, "loud alarms an hour about machines nobody says are infected"),
+    families && tile(`${families.sealed.noticed_at_all} of ${families.sealed.families}`, "malware families noticed that we never looked at"),
+    rebuilt && tile(size(rebuilt.rebuilt_bytes), `worked out from one side. The recording says ${size(rebuilt.real_bytes)}`));
+}
+
+function campus(c) {
+  return h("section", {}, h("h2", {}, "A university, watched with one eye"),
+    h("p", { class: "note" }, "CTU-13: real staff and students, with a few machines infected on purpose. Only what left the campus was kept. \"Untouched\" days were scored without ever being looked at."),
+    table(`${c.days.length} days`, ["Malware", "Machines", "Watched", "Infected: loud", "First loud", "Everyone else: loud", "Everyone else: quiet"], c.days.map(x => h("tr", {},
+      h("th", { scope: "row" }, x.family, h("div", { class: "why" }, `day ${x.scenario}, ${x.used}`)),
+      cell("Machines", "n", num(x.machines)), cell("Watched", "n", `${x.hours.toFixed(1)} h`),
+      cell("Infected: loud", "n", x.infected_loud || "missed", x.said.length ? h("div", { class: "why" }, x.said.map(t => THREATS[t] ?? t).join(", ")) : null),
+      cell("First loud", "n", x.first_loud_s == null ? "" : long(x.first_loud_s)),
+      cell("Everyone else: loud", "n", x.others_loud), cell("Everyone else: quiet", "n", num(x.others_quiet))))));
+}
+
+function families(f) {
+  const line = (label, n, of) => h("div", { class: "line" }, h("div", { class: "pair" }, h("span", {}, label), h("span", {}, `${n} of ${of}`)), bar(n / of, "seen"));
+  const half = (title, note, x) => h("div", {}, h("h3", {}, title), h("p", { class: "note" }, note),
+    line("Noticed at all", x.noticed_at_all, x.families), line("Raised loudly", x.raised_loudly, x.families),
+    h("p", { class: "why" }, `${x.clean_machines.captures} clean machines, ${num(x.clean_machines.hours)} hours: ${x.clean_machines.loud} loud alarms, ${x.clean_machines.quiet} quiet.`));
+  return h("section", {}, h("h2", {}, `${f.open.families + f.sealed.families} malware families, half of them sealed`),
+    h("p", { class: "note" }, `${num(f.captures)} recordings, one machine each, ${num(f.hours)} hours. A hash of each family's name decided which half we may study. The sealed half is only ever scored, so it is the number to believe. "Noticed" counts quiet notes too: enough for someone already looking, not enough to wake anyone up.`),
+    h("div", { class: "two" }, half("Sealed", "Scored, never studied.", f.sealed), half("Open", "Studied, and used to improve the detectors.", f.open)));
+}
+
+function rebuilt(r) {
+  return h("section", {}, h("h2", {}, "How well we fill in the hidden half"),
+    h("p", { class: "note" }, `${num(r.rebuilt)} of ${num(r.halves)} TCP connections could be worked out; the rest we leave blank. Each answer comes with a range that should hold ${pct(r.promised)} of the time, tested on days the ranges were not made from.`),
+    table("Did the hidden side land inside the range we gave?", ["What they sent", "Connections", "Inside the range", "Worst day"], r.sizes.map(x => h("tr", {},
+      h("th", { scope: "row" }, x.size), cell("Connections", "n", num(x.connections)),
+      cell("Inside the range", "n", share(x.inside), bar(x.inside, "built")), cell("Worst day", "n", share(x.worst_day))))),
+    h("p", { class: "note" }, `Half of all connections above 10 kB are off by less than ${under(r.median_error["10kB+"])}. The total is ${share(Math.abs(r.total_error))} ${r.total_error > 0 ? "over" : "under"} the recording, mostly because the recorder itself dropped packets that our numbers still count.`));
+}
+
+function ranking(r) {
+  const row = (label, x, kind) => h("div", { class: "line" }, h("div", { class: "pair" }, h("span", {}, label), h("span", {}, `top ${share(x)}`)), bar(x, kind));
+  return h("section", {}, h("h2", {}, "Which machine to open first"),
+    h("p", { class: "note" }, `A model trained on ${num(r.infected_windows)} five-minute windows from ${r.families} malware families puts every machine in order. Shorter is better: it is how far down the list you read before the infected one. The malware in each test was kept out of training.`),
+    h("p", { class: "key" }, h("span", { class: "swatch seen" }), "only what we saw ", h("span", { class: "swatch built" }), "with the hidden half worked out"),
+    h("div", { class: "two" }, r.days.map(d => h("div", {}, h("h3", {}, `${d.family}, ${num(d.machines)} machines`), h("p", { class: "why" }, `day ${d.scenario}, ${d.used}`),
+      row("Seen", d.seen_only, "seen"), row("Seen and rebuilt", d.with_rebuilt, "built")))),
+    h("p", { class: "note" }, "It is a reading order and not an alarm. At a false alarm rate anyone could live with, the model alone convicts nobody."));
+}
+
+function names(n) {
+  return h("section", {}, h("h2", {}, "Browsing is not an infection"),
+    h("p", { class: "note" }, "About one real name in a hundred looks machine-made. We used to call that an infection after a few hundred websites. Now a machine needs more odd names than luck would give it."),
+    table("200 honest machines a row, visiting real sites we had not used before", ["Sites visited", "Loud", "Quiet", "Nothing said"], Object.entries(n.browsing).map(([k, v]) => h("tr", {},
+      h("th", { scope: "row" }, num(k)), cell("Loud", "n", v.loud), cell("Quiet", "n", v.quiet), cell("Nothing said", "n", v.nothing)))),
+    table("Infected machines from 25 families, hiding among 50 real sites", ["Made-up names asked for", "Loud", "Noticed at all", "Still weak on"], Object.entries(n.infected).map(([k, v]) => h("tr", {},
+      h("th", { scope: "row" }, num(k)), cell("Loud", "n", pct(v.loud)), cell("Noticed at all", "n", pct(v.noticed)),
+      cell("Still weak on", "n", v.weak.length > 4 ? `${v.weak.length} families` : v.weak.join(", ") || "none")))));
+}
+
+function price(rows) {
+  return h("section", {}, h("h2", {}, "What it costs to stay quiet"),
+    h("p", { class: "note" }, "Anyone can hide by going slowly. This is how slowly, found by turning each attack down until we said nothing."),
+    table("The price of not being seen", ["To do this unseen", "It takes"], rows.map(x => h("tr", {}, h("th", { scope: "row" }, x.goal), cell("It takes", "n wrap", x.price)))));
+}
+
+const BLIND = [
+  "Traffic that never crosses the tap. One infected machine attacking its neighbour is invisible to us.",
+  "QUIC hides both the greeting and the acknowledgements, so the hidden half stays hidden. Timing and size still work.",
+  "Malware that only talks to popular web services, a few times a day, looks like a person doing the same.",
+  "Made-up domains built from dictionary words. With few names to go on they pass as real.",
+  "The campus recordings are from 2011. The malware archive is newer, but most of it was run in a lab, one machine at a time.",
+];
+
+let done = false;
 export async function showResults(out) {
+  if (done) return;
   fill(out, h("p", { class: "quiet" }, "Loading"));
+  try {
+    const d = await api("/api/results");
+    if (!Object.keys(d).length) return fill(out, h("p", { class: "empty" }, "No results on this machine. Run the scripts in eval/ to make them."));
+    fill(out, figures(d), d.campus && campus(d.campus), d.families && families(d.families), d.rebuilt && rebuilt(d.rebuilt),
+      d.ranking && ranking(d.ranking), d.names && names(d.names), d.price && price(d.price),
+      h("section", {}, h("h2", {}, "Where it is blind"), h("ul", { class: "blind" }, BLIND.map(t => h("li", {}, t)))));
+    done = true;
+  } catch (e) {
+    fill(out, h("p", { class: "off" }, `Could not load the results: ${e.message}`));
+  }
 }
