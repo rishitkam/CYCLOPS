@@ -9,11 +9,12 @@ from typing import Dict, List, Optional, Tuple
 import hashlib
 
 from .types import Packet, UniFlow, Alert
-from .domains import registrable_domain, registrable_label
+from .domains import is_local_name, registrable_domain, registrable_label
 from .halfflow import HalfFlowReconstructor
 from .detectors.beaconing import SpectralBeaconDetector
 from .detectors.dga import DGAClassifier
 from .detectors.dns_tunnel import DNSTunnelDetector
+from .detectors.encrypted import EncryptedSessionDetector
 from .detectors.floods import FloodSlowlorisDetector
 from .detectors.recon import ReconExfilDetector
 from .evidence.ledger import EvidenceLedger, EvidenceBundle
@@ -62,7 +63,8 @@ class FlowTable:
 
 class Pipeline:
     def __init__(self, sensor_id: str = "enclave-sensor-01",
-                 ledger: Optional[EvidenceLedger] = None):
+                 ledger: Optional[EvidenceLedger] = None,
+                 watchlist: Optional[Dict[str, str]] = None):
         """`ledger`: pass a persistent one to keep evidence across runs. The default is
         in-memory with a throwaway key, which is right for tests and one-off CLI runs."""
         self.hf = HalfFlowReconstructor()
@@ -71,6 +73,7 @@ class Pipeline:
         self.tunnel = DNSTunnelDetector()
         self.floods = FloodSlowlorisDetector()
         self.recon = ReconExfilDetector()
+        self.encrypted = EncryptedSessionDetector(lambda q: self.dga.score(q).prob_dga, watchlist)
         self.ledger = ledger or EvidenceLedger(sensor_id)
 
     # ---- helpers -----------------------------------------------------------
@@ -116,6 +119,10 @@ class Pipeline:
         self.ledger.add(bundle, now)
         return alert
 
+    def _is_answering(self, flows: List[UniFlow]) -> bool:
+        """True when this side mostly answers calls rather than making them."""
+        return sum(self.hf.infer_role(f) == "server" for f in flows) > len(flows) / 2
+
     def beacon_alert(self, src: str, dst: str, flows: List[UniFlow], events: List[float],
                      sizes: List[int], now: float) -> Optional[Alert]:
         """Run SPECTER on one src->dst channel; seal and return an alert if it beacons.
@@ -129,7 +136,10 @@ class Pipeline:
         br = self.beacon.analyze(sorted(events), sizes)
         if not br.is_beacon:
             return None
-        ev = {**br.evidence, "period_s": br.period_s, "jitter_pct": br.jitter_pct}
+        ev = {**br.evidence, "period_s": br.period_s, "jitter_pct": br.jitter_pct,
+              "seen_from": "client side"}
+        if self._is_answering(flows):       # only the server's half crosses this tap
+            src, dst, ev["seen_from"] = dst, src, "server side"
         a = Alert(now, "beaconing", "c2_beaconing", severity_for(br.confidence),
                   br.confidence, f"{src}->{dst}",
                   f"C2 beacon {src} -> {dst} every ~{br.period_s}s (jitter {br.jitter_pct}%)",
@@ -172,10 +182,19 @@ class Pipeline:
 
         # 2) beaconing (per src->dst channel; event = flow start time)
         for (src, dst), fl in by_pair.items():
+            if (dst, src) in by_pair and self._is_answering(fl):
+                continue            # we see both halves: report the caller, not the echo
             a = self.beacon_alert(src, dst, fl, [f.start_ts for f in fl],
                                   [f.bytes for f in fl], now)
             if a:
                 alerts.append(a)
+
+        # 2b) encrypted sessions: fingerprint + sizes + timing, nothing decrypted
+        for e in self.encrypted.analyze_window(flows):
+            a = Alert(now, "veil", "encrypted_c2", severity_for(e.confidence), e.confidence,
+                      f"{e.src_ip}->{e.dst_ip}", e.title, evidence=e.evidence,
+                      contributions=e.points)
+            alerts.append(self._emit(a, e.flows[0], e.evidence, now, e.flows))
 
         # 3) DNS tunnelling FIRST — its 2LDs are then excluded from DGA scoring
         # (a tunnel's many high-entropy subdomains would otherwise each look DGA-ish).
@@ -207,21 +226,34 @@ class Pipeline:
         # tunnel-like domains) — that traffic is the tunnel detector's job.
         skip_dga = set(tunnel_domains) | {d for d, e in by_2ld.items() if len(e["uniq"]) >= 12}
 
-        seen_dga = set()
+        # One verdict per domain, one alert per host: an infected machine tries hundreds
+        # of names, and hundreds of alerts would bury the one line that matters.
+        by_host: Dict[str, dict] = {}
+        verdicts: Dict[str, object] = {}
         for f in flows:
             for q in f.dns_qnames:
-                if self._registrable(q) in skip_dga:
+                if is_local_name(q) or self._registrable(q) in skip_dga:
                     continue
-                lbl = registrable_label(q) or q     # one verdict per domain, not per query
-                if lbl in seen_dga:
-                    continue
-                seen_dga.add(lbl)
-                d = self.dga.score(q)
+                lbl = registrable_label(q) or q
+                d = verdicts.get(lbl)
+                if d is None:
+                    d = verdicts[lbl] = self.dga.score(q)
                 if d.is_dga:
-                    a = Alert(now, "dga", "dga_domain", severity_for(d.prob_dga), d.prob_dga,
-                              f.key, f"DGA domain observed: {q} ({d.family_hint})",
-                              evidence=d.features, contributions=d.contributions)
-                    alerts.append(self._emit(a, f, d.features, now))
+                    h = by_host.setdefault(f.src_ip, {"names": {}, "flows": []})
+                    if lbl not in h["names"]:
+                        h["names"][lbl] = d
+                    h["flows"].append(f)
+        for src, h in by_host.items():
+            found = sorted(h["names"].values(), key=lambda d: -d.prob_dga)
+            top, n = found[0], len(found)
+            # one odd name can be a CDN or a typo; several from one machine cannot
+            conf = round(top.prob_dga * {1: 0.6, 2: 0.8}.get(n, 1.0), 4)
+            ev = {"domains_flagged": n, "examples": [d.label for d in found[:10]],
+                  "family_hint": top.family_hint, **top.features}
+            a = Alert(now, "dga", "dga_domain", severity_for(conf), conf, f"{src}->DNS",
+                      f"{src} looked up {n} machine-made domain{'s' * (n > 1)}, e.g. {top.label}",
+                      evidence=ev, contributions=top.contributions)
+            alerts.append(self._emit(a, h["flows"][0], ev, now, h["flows"]))
 
         return alerts
 

@@ -77,3 +77,67 @@ def test_dns_tunnel_benign_cdn_clean():
 def test_dns_tunnel_too_few_queries():
     det = DNSTunnelDetector()
     assert not det.analyze("x.net", ["abc.x.net"] * 5, ["A"] * 5, window_s=30.0).is_tunnel
+
+
+# ---- found on real traffic ---------------------------------------------------
+def _alerts(pkts):
+    from halfsight import FlowTable, Pipeline
+    ft = FlowTable()
+    for p in pkts:
+        ft.ingest(p)
+    return Pipeline().run_window(ft.snapshot(), now=100.0)
+
+
+def _lookup(t, name, sport):
+    from halfsight.types import Packet
+    return Packet(t, "10.0.0.5", "10.0.0.53", sport, 53, "UDP", 60, dns_qname=name, dns_qtype="A")
+
+
+def test_chrome_startup_probes_are_not_a_dga():
+    names = ["jbqpsxvqbjzy", "nggpuexjccjleoh", "iytxhjxlfc"]
+    assert _alerts([_lookup(1.0, f"{n}{s}", 50000 + i) for s in (".localdomain", "", ".corp")
+                    for i, n in enumerate(names)]) == []
+
+
+def test_many_dga_lookups_make_one_alert_about_the_host():
+    names = ["xk4mz9qp2vw7bnrt", "qzv8jw3kx9tmbr2p", "w7xqk2zjv9pd4mhr", "j3zxq8vkw5tn9bpl"]
+    found = _alerts([_lookup(float(i), f"{n}.info", 50000 + i) for i, n in enumerate(names)])
+    assert [a.threat for a in found] == ["dga_domain"]
+    assert found[0].evidence["domains_flagged"] == 4 and found[0].flow_key == "10.0.0.5->DNS"
+    alone = _alerts([_lookup(1.0, f"{names[0]}.info", 50000)])
+    assert alone[0].confidence < found[0].confidence
+
+
+def test_retrying_a_dead_server_is_not_slowloris():
+    from halfsight.types import FLAG_ACK, Packet
+    pkts = [Packet(i * 0.5 + k * 2.6, "10.0.0.5", "192.0.2.9", 40000 + i, 80, "TCP", 0,
+                   tcp_flags=FLAG_ACK) for i in range(70) for k in range(5)]
+    assert "slowloris" not in {a.threat for a in _alerts(pkts)}
+
+
+def _tls_calls(n, gap, size=638, reply=317, sni=None, dst="103.207.42.11"):
+    from halfsight.tls import Hello
+    from halfsight.types import FLAG_ACK, FLAG_PSH, Packet
+    h = Hello("client", 0x0303, [0xC02C, 0x009F], [10, 11], groups=[29], point_formats=[0], sni=sni)
+    out, t = [], 0.0
+    for i in range(n):
+        t += gap(i)
+        for k, ack in enumerate((1, 1 + reply)):
+            out.append(Packet(t + k * 0.1, "10.0.0.5", dst, 41000 + i, 443, "TCP",
+                              (size(i) if callable(size) else size) if k == 0 else 0, tcp_flags=FLAG_ACK | FLAG_PSH,
+                              tcp_ack=1000 + ack, tcp_seq=10 + k, hello=h if k == 0 else None, sni=sni))
+    return out
+
+
+def test_veil_finds_a_polling_implant_and_measures_replies_it_cannot_see():
+    a = [x for x in _alerts(_tls_calls(12, lambda i: 60)) if x.threat == "encrypted_c2"]
+    assert len(a) == 1 and a[0].evidence["typical_reply_bytes"] == 317
+    assert "no server name" in a[0].evidence["who"] and "clockwork timing" in a[0].evidence["how"]
+
+
+def test_veil_needs_both_kinds_of_evidence():
+    polling_app = _tls_calls(12, lambda i: 60, sni="telemetry.example.com")
+    nameless_but_human = _tls_calls(12, lambda i: 7 + (i * 37 % 90), size=lambda i: 300 + i * 97,
+                                    reply=5000)
+    for pkts in (polling_app, nameless_but_human):
+        assert "encrypted_c2" not in {x.threat for x in _alerts(pkts)}

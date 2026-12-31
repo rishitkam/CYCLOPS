@@ -84,6 +84,19 @@ def _is_ip(name: str) -> bool:
         return False
 
 
+# Names that never leave the building (RFC 6761/6762/8375 and common local suffixes).
+_LOCAL_SUFFIXES = frozenset("local localdomain localhost lan home internal intranet corp private "
+                            "test example invalid onion arpa workgroup domain".split())
+
+
+def is_local_name(name: str) -> bool:
+    """True when nobody outside could have registered this name, so malware cannot
+    use it to find its server. Chrome looks up three random names at every start to
+    detect DNS hijacking; on a local suffix they look exactly like a DGA."""
+    d = _clean(name)
+    return "." not in d or d.rsplit(".", 1)[-1] in _LOCAL_SUFFIXES
+
+
 def public_suffix(name: str) -> str:
     """The part nobody owns: 'co.in' for www.sbi.co.in, 'com' for google.com."""
     d = _clean(name)

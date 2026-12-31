@@ -88,6 +88,16 @@ def _peak_window(ts, weight, window_s: float):
     return mask
 
 
+def _peak_overlap(flows: List[UniFlow]) -> int:
+    """Most flows open at the same moment."""
+    edges = sorted([(f.start_ts, 1) for f in flows] + [(f.last_ts, -1) for f in flows])
+    peak = now = 0
+    for _, step in edges:
+        now += step
+        peak = max(peak, now)
+    return peak
+
+
 class FloodSlowlorisDetector:
     def __init__(self, window_s: float = 10.0,
                  syn_rate_thr: float = 40.0, udp_pps_thr: float = 500.0,
@@ -236,15 +246,17 @@ class FloodSlowlorisDetector:
 
         # ---- Slowloris -----------------------------------------------------
         web = [f for f in flows if f.dst_port in (80, 443, 8080, 8443) and f.proto == "TCP"]
+        # Slowloris holds connections open with a trickle of real bytes. A client retrying
+        # a dead server also makes many slow flows, but they never carry a byte.
         slow = [f for f in web
-                if f.duration > 8.0 and f.byte_rate < 40.0 and
+                if f.duration > 8.0 and 0 < f.byte_rate < 40.0 and
                 (f.http_partial_count > 0 or (f.packets > 3 and f.mean_pkt_size < 80))]
-        if len(slow) >= self.slowloris_min_conns:
+        if _peak_overlap(slow) >= self.slowloris_min_conns:
             mean_dur = sum(f.duration for f in slow) / len(slow)
             drive = min(1.0, len(slow) / (self.slowloris_min_conns * 2)) * 0.6 + min(1.0, mean_dur / 60) * 0.4
             out.append(FloodResult(dst, "slowloris", round(min(1.0, drive), 4),
                 round(min(1.0, drive) * 0.9, 4),
-                {"concurrent_slow_conns": len(slow), "mean_duration_s": round(mean_dur, 1),
+                {"concurrent_slow_conns": _peak_overlap(slow), "mean_duration_s": round(mean_dur, 1),
                  "mean_byte_rate_bps": round(sum(f.byte_rate for f in slow) / len(slow), 1),
                  "partial_http_flows": sum(1 for f in slow if f.http_partial_count > 0)}))
         return out
