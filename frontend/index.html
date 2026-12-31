@@ -1,56 +1,89 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>CYCLOPS — SOC Console</title>
-<link rel="stylesheet" href="styles.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>CYCLOPS</title>
+<link rel="icon" href="eye.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
 </head>
 <body>
-<header>
-  <div class="logo"><b>◉</b> CYCLOPS</div>
-  <span class="pill"><span id="live-dot" class="dot"></span><span id="live-txt">connecting…</span></span>
-  <div class="grow"></div>
-  <span class="pill" id="engine">engine —</span>
-  <span class="pill" id="sensor">sensor —</span>
-  <span class="pill" id="ledger">ledger —</span>
+<header class="top">
+  <a class="logo" href="#watch"><img src="eye.svg" alt="" width="30" height="30">CYCLOPS</a>
+  <nav aria-label="Pages">
+    <a href="#watch">Watch</a>
+    <a href="#eye">Cover one eye</a>
+    <a href="#proof">Proof</a>
+    <a href="#results">Field results</a>
+  </nav>
+  <p class="link" id="link" role="status">connecting</p>
 </header>
 
 <main>
-  <section class="cards" id="cards">
-    <div class="card"><div class="k">Packets</div><div class="v" id="m-packets">0</div></div>
-    <div class="card"><div class="k">Flows</div><div class="v" id="m-flows">0</div></div>
-    <div class="card"><div class="k">Alerts</div><div class="v" id="m-alerts">0</div></div>
-    <div class="card"><div class="k">Incidents</div><div class="v" id="m-incidents">0</div></div>
-    <div class="card"><div class="k">Packets/s</div><div class="v" id="m-pps">0</div></div>
+  <section id="watch" class="page" aria-labelledby="watch-title">
+    <h1 id="watch-title">Nothing checked yet</h1>
+    <p class="sub" id="watch-sub">Add a capture below, or start a live source with <code>cyclops serve</code>.</p>
+    <div class="cols">
+      <div>
+        <h2>Needs a look</h2>
+        <div id="loud"></div>
+        <details id="quiet-box" hidden>
+          <summary id="quiet-count"></summary>
+          <p class="note">Real patterns with an ordinary explanation more often than not. They matter when they line up with something above.</p>
+          <div id="quiet"></div>
+        </details>
+      </div>
+      <aside>
+        <h2>What we could not see</h2>
+        <p class="note">Of the latest traffic, how much each question could be answered for, and the main reason when it could not.</p>
+        <ul class="plain" id="coverage"></ul>
+        <h2>Detectors</h2>
+        <ul class="plain" id="detectors"></ul>
+      </aside>
+    </div>
+    <h2>Add a capture</h2>
+    <form id="add" class="controls">
+      <label class="file">Choose a .pcap<input type="file" name="file" accept=".pcap,.pcapng"></label>
+      <label id="add-sample-label" hidden>or a real attack <select name="sample"></select></label>
+      <button type="submit">Analyse</button>
+      <output id="add-status"></output>
+    </form>
+    <h2>Activity</h2>
+    <ol class="feed" id="feed"><li class="quiet">Nothing yet.</li></ol>
   </section>
 
-  <div class="panel">
-    <h2>Detectors</h2>
-    <div class="body"><div class="chips" id="detectors"><span class="muted">—</span></div></div>
-  </div>
+  <section id="eye" class="page" aria-labelledby="eye-title" hidden>
+    <h1 id="eye-title">Cover one eye</h1>
+    <p class="sub">Take a normal two-way capture and hide half of it. We rebuild how much the hidden side sent, lock that answer into the ledger, and only then look.</p>
+    <form id="cover" class="controls">
+      <label class="file">Choose a two-way .pcap<input type="file" name="file" accept=".pcap,.pcapng"></label>
+      <label id="cover-sample-label" hidden>or a real one <select name="sample"></select></label>
+      <fieldset>
+        <legend>Keep</legend>
+        <label><input type="radio" name="keep" value="caller" checked> the caller's half</label>
+        <label><input type="radio" name="keep" value="server"> the server's half</label>
+      </fieldset>
+      <button type="submit">Hide the rest</button>
+      <output id="cover-status"></output>
+    </form>
+    <div id="eye-out"></div>
+  </section>
 
-  <div class="panel">
-    <h2>Ingest a capture</h2>
-    <div class="body">
-      <input type="file" id="pcap" accept=".pcap,.pcapng" />
-      <button id="upload">Upload &amp; analyze</button>
-      <span id="job" class="mono muted"></span>
-    </div>
-  </div>
+  <section id="proof" class="page" aria-labelledby="proof-title" hidden>
+    <h1 id="proof-title">Take the proof with you</h1>
+    <p class="sub">This code holds one fingerprint that depends on every alert ever sealed here. Scan it now. If anyone edits, deletes or reorders the record later, your phone will know.</p>
+    <div id="proof-out"></div>
+  </section>
 
-  <div class="row">
-    <div class="panel">
-      <h2>Alerts <span class="grow"></span><button id="refresh" class="btn-v">refresh</button></h2>
-      <div id="alerts-wrap"><div class="empty">No alerts yet — upload a capture.</div></div>
-    </div>
-    <div class="panel">
-      <h2>Live event feed</h2>
-      <div class="body feed" id="feed"><div class="muted">waiting for events…</div></div>
-    </div>
-  </div>
+  <section id="results" class="page" aria-labelledby="results-title" hidden>
+    <h1 id="results-title">Does it hold up outside the lab?</h1>
+    <p class="sub">Measured on real captures by scripts in this repository, misses included.</p>
+    <div id="results-out"></div>
+  </section>
 </main>
 
-<script src="app.js"></script>
+<dialog id="detail" aria-labelledby="detail-title" closedby="any"></dialog>
 </body>
 </html>

@@ -1,113 +1,204 @@
-const $ = id => document.getElementById(id);
-const fmt = n => (n ?? 0).toLocaleString();
-// Everything below comes off the wire, and attackers choose what goes on the wire.
-// A hostile domain name must arrive on screen as text, never as markup.
-const ESC = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
-const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ESC[c]);
+import { $, api, bar, fill, h, num, pct, when } from "./lib.js";
+import { qr } from "./qr.js";
+import { showEye } from "./cover.js";
+import { showResults } from "./results.js";
 
-async function j(url, opts){ const r = await fetch(url, opts); if(!r.ok) throw new Error(url+" "+r.status); return r.json(); }
-
-async function refreshStatus(){
-  try{
-    const s = await j("/api/status");
-    $("engine").textContent = "engine " + (s.engine_version||"—");
-    $("sensor").textContent = "sensor " + (s.sensor_id||"—");
-    const intact = s.ledger && s.ledger.chain_intact;
-    $("ledger").innerHTML = '<span class="dot '+(intact?'on':'')+'"></span>ledger '+(intact?'intact':'—');
-    const m = s.metrics||{};
-    $("m-packets").textContent = fmt(m.packets_processed);
-    $("m-flows").textContent = fmt(m.flows_created);
-    $("m-alerts").textContent = fmt(m.alerts_generated);
-    $("m-incidents").textContent = fmt(m.incidents_created);
-    $("m-pps").textContent = fmt((m.processing||{}).packets_per_second);
-    const d = s.detectors||{};
-    $("detectors").innerHTML = Object.keys(d).length
-      ? Object.entries(d).map(([k,v])=>'<span class="chip '+(v==="online"?"on":"")+'">'+esc(k)+'</span>').join("")
-      : '<span class="muted">—</span>';
-  }catch(e){ /* backend not ready yet */ }
-}
-
-function sevClass(s){ s=(s||"").toLowerCase(); return ["critical","high","medium","low"].includes(s)?s:"low"; }
-
-async function refreshAlerts(){
-  try{
-    const p = await j("/api/alerts?limit=100");
-    const items = p.items||[];
-    if(!items.length){ $("alerts-wrap").innerHTML = '<div class="empty">No alerts yet — upload a capture.</div>'; return; }
-    const rows = items.map(a=>{
-      const conf = a.confidence!=null ? (a.confidence*100).toFixed(1)+"%" : "—";
-      return `<tr>
-        <td><span class="sev ${sevClass(a.severity)}">${esc(a.severity).toUpperCase()}</span></td>
-        <td class="mono">${esc(a.detector)}</td>
-        <td>${esc(a.threat)}<div class="muted mono">${esc(a.title)}</div></td>
-        <td class="mono">${conf}</td>
-        <td class="mono">${esc(a.source)}</td>
-        <td><button class="btn-v" data-ev="${esc(a.evidence_id)}">verify</button><span class="verdict" id="v-${esc(a.evidence_id)}"></span></td>
-      </tr>`;
-    }).join("");
-    $("alerts-wrap").innerHTML = `<table><thead><tr>
-      <th>Severity</th><th>Detector</th><th>Threat</th><th>Conf.</th><th>Source</th><th>Evidence</th>
-      </tr></thead><tbody>${rows}</tbody></table>`;
-    $("alerts-wrap").querySelectorAll("button[data-ev]").forEach(b=>b.onclick=()=>verify(b.dataset.ev));
-  }catch(e){}
-}
-
-async function verify(id){
-  if(!id) return;
-  const el = $("v-"+id); el.textContent="…"; el.className="verdict";
-  try{
-    const r = await j("/api/evidence/"+encodeURIComponent(id)+"/verify");
-    el.textContent = r.verified ? "✓ sealed" : "✗ TAMPER";
-    el.className = "verdict "+(r.verified?"ok":"bad");
-  }catch(e){ el.textContent="error"; el.className="verdict bad"; }
-}
-
-$("upload").onclick = async ()=>{
-  const f = $("pcap").files[0];
-  if(!f){ $("job").textContent="choose a .pcap first"; return; }
-  $("upload").disabled=true; $("job").textContent="uploading "+f.name+"…";
-  try{
-    const fd = new FormData(); fd.append("file", f);
-    const r = await j("/api/pcap/upload",{method:"POST",body:fd});
-    const jobId = r.job_id; $("job").textContent="queued "+jobId;
-    const poll = setInterval(async ()=>{
-      try{
-        const job = await j("/api/jobs/"+jobId);
-        $("job").textContent = jobId+" — "+job.status;
-        if(job.status==="completed"||job.status==="failed"){
-          clearInterval(poll); $("upload").disabled=false;
-          refreshStatus(); refreshAlerts();
-        }
-      }catch(e){ clearInterval(poll); $("upload").disabled=false; }
-    }, 900);
-  }catch(e){ $("job").textContent="upload failed: "+e.message; $("upload").disabled=false; }
+const LOUD = ["critical", "high"];
+const NAMES = {
+  c2_beaconing: "Calling home", many_clocks: "Many clocks", encrypted_c2: "Hidden in TLS", dga_domain: "Made-up domains",
+  dns_tunnelling: "DNS tunnel", port_scan: "Scan", data_exfiltration: "Data leaving", syn_flood: "SYN flood",
+  udp_flood: "UDP flood", icmp_flood: "Ping flood", reflection_amplification: "Reflected flood", slowloris: "Slowloris",
+  infected_host: "Acts infected",
 };
-$("refresh").onclick = ()=>{ refreshStatus(); refreshAlerts(); };
+const plain = key => NAMES[key] ?? key.replaceAll("_", " ");
 
-function pushFeed(ev){
-  const feed = $("feed");
-  if(feed.querySelector(".muted")) feed.innerHTML="";
-  const t = new Date().toLocaleTimeString();
-  const name = ev.event || ev.type || "EVENT";
-  const extra = ev.count!=null?(" ×"+ev.count):(ev.status?(" "+ev.status):"");
-  const div = document.createElement("div");
-  div.innerHTML = `<span class="muted">${t}</span> <span class="ev">${esc(name)}</span><span class="muted">${esc(extra)}</span>`;
-  feed.prepend(div);
-  while(feed.childElementCount>60) feed.lastChild.remove();
+// ---- pages ---------------------------------------------------------------------
+const pages = [...document.querySelectorAll(".page")];
+function route() {
+  const id = pages.some(p => "#" + p.id === location.hash) ? location.hash.slice(1) : "watch";
+  for (const p of pages) p.hidden = p.id !== id;
+  for (const a of document.querySelectorAll("nav a"))
+    a.hash === "#" + id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  if (id === "proof") showProof();
+  if (id === "results") showResults($("results-out"));
+}
+addEventListener("hashchange", () => { $("detail").close(); route(); scrollTo(0, 0); });
+
+// ---- watch ---------------------------------------------------------------------
+let live = null;
+
+async function refresh() {
+  let s, page;
+  try {
+    [s, page] = await Promise.all([api("/api/status"), api("/api/alerts?limit=200")]);
+  } catch {
+    return setLink("bad", "cannot reach the sensor");
+  }
+  live = s.live;
+  const loud = page.items.filter(a => LOUD.includes(a.severity)), quiet = page.items.filter(a => !LOUD.includes(a.severity));
+  const checked = s.detectors.some(d => d.windows_checked) || page.total;
+  $("watch-title").textContent = !checked ? "Nothing checked yet"
+    : loud.length ? `${loud.length} ${loud.length === 1 ? "thing needs" : "things need"} a look` : "Nothing urgent";
+  if (s.stats.source !== "empty") {
+    const what = s.stats.records ? `${num(s.stats.records)} flow records` : `${num(s.stats.packets)} packets`;
+    $("watch-sub").textContent = `Latest: ${s.stats.source}, ${what} in ${num(s.stats.flows)} one-way flows.`
+      + (s.home.length ? ` Home network ${s.home.join(", ")}.` : " Home network not set, so every address is judged.");
+  }
+  fill($("loud"), loud.length ? loud.map(row) : h("p", { class: "empty" }, checked ? "No high-confidence alerts." : "No alerts."));
+  $("quiet-box").hidden = !quiet.length;
+  $("quiet-count").textContent = `${quiet.length} quieter ${quiet.length === 1 ? "note" : "notes"}`;
+  fill($("quiet"), quiet.map(row));
+  fill($("coverage"), s.coverage.map(question));
+  fill($("detectors"), s.detectors.map(d => h("li", {},
+    h("div", { class: "pair" }, h("span", {}, d.name), h("span", {}, d.windows_checked ? `${num(d.alerts)} raised` : "has not run")),
+    h("div", { class: "why" }, d.looks_for))));
+  setLink();
 }
 
-function connectWS(){
-  const proto = location.protocol==="https:"?"wss":"ws";
-  const ws = new WebSocket(proto+"://"+location.host+"/api/live");
-  ws.onopen = ()=>{ $("live-dot").className="dot on"; $("live-txt").textContent="live"; };
-  ws.onclose = ()=>{ $("live-dot").className="dot"; $("live-txt").textContent="reconnecting…"; setTimeout(connectWS,2000); };
-  ws.onmessage = e=>{
-    let m; try{ m=JSON.parse(e.data);}catch{ return; }
-    if(m.type==="ready"||m.type==="health") return;
-    pushFeed(m);
-    if(["alerts_updated","job_completed"].includes(m.type)){ refreshStatus(); refreshAlerts(); }
+function setLink(kind, text) {
+  const el = $("link");
+  if (kind) { el.className = "link " + kind; el.textContent = text; return; }
+  if (live?.running) { el.className = "link on"; el.textContent = `live: ${live.source}, ${num(live.packets || live.records)} so far`; }
+  else if (live?.error) { el.className = "link bad"; el.textContent = `live source stopped: ${live.error}`; }
+  else { el.className = "link on"; el.textContent = live ? "live source finished" : "connected, no live source"; }
+}
+
+function question(q) {
+  const top = q.why_not[0];
+  return h("li", {},
+    h("div", { class: "pair" }, h("span", {}, q.question), h("span", {}, q.flows ? pct(q.answered_share) : "nothing to ask")),
+    q.flows ? bar(q.answered_share) : null,
+    top && h("div", { class: "why" }, `${pct(top.share)} not: ${top.reason}`));
+}
+
+function row(a) {
+  return h("button", { class: "alert" + (LOUD.includes(a.severity) ? " loud" : ""), type: "button", onclick: () => open(a) },
+    h("span", { class: "sure" }, pct(a.confidence)),
+    h("span", { class: "what" }, a.title),
+    h("span", { class: "kind" }, plain(a.threat)),
+    h("span", { class: "from" }, `${when(a.ts)}, ${a.capture}`));
+}
+
+// ---- one alert -----------------------------------------------------------------
+const show = v => Array.isArray(v) ? v.join(", ") : v === null ? "unknown" : typeof v === "object" ? JSON.stringify(v) : String(v);
+
+function open(a) {
+  const box = $("detail"), checks = h("div", { role: "status" });
+  const points = Object.entries(a.contributions ?? {});
+  const most = Math.max(...points.map(([, v]) => Math.abs(v)), 1e-9);
+  fill(box,
+    h("button", { class: "close", type: "button", onclick: () => box.close() }, "Close"),
+    h("h2", { id: "detail-title" }, a.title),
+    h("p", { class: "why" }, `${plain(a.threat)}, ${pct(a.confidence)} sure, rated ${a.severity}. ${when(a.ts)}, ${a.capture}`),
+    points.length ? h("h3", {}, "What tipped it") : null,
+    points.map(([k, v]) => h("div", {}, h("div", { class: "pair" }, h("span", {}, k.replaceAll("_", " ")), h("span", {}, v.toFixed(2))),
+      bar(Math.abs(v) / most, "loud"))),
+    h("h3", {}, "What we measured"),
+    h("dl", {}, Object.entries(a.evidence).filter(([, v]) => v !== null && v !== "").flatMap(([k, v]) =>
+      [h("dt", {}, k.replaceAll("_", " ")), h("dd", { class: "mono" }, show(v))])),
+    h("h3", {}, "Is this record untouched?"),
+    h("button", { type: "button", onclick: e => verify(a, checks, e.target) }, "Check it now"), checks);
+  box.showModal();
+}
+
+const CHECKS = {
+  contents_match: "The evidence reads exactly as it was sealed", alert_matches: "The alert on screen is the alert that was sealed",
+  merkle_root: "It sits where the block says it does", chain_link: "Its block is still in order",
+  signature: "The block carries this sensor's signature", whole_chain: "Every other block is intact too",
+  history_kept: "The ledger on disk is the one this sensor wrote", exists: "The evidence is still there",
+};
+
+async function verify(a, out, button) {
+  button.disabled = true;
+  try {
+    const r = await api(`/api/evidence/${encodeURIComponent(a.evidence_id)}/verify`);
+    fill(out, h("p", { class: r.verified ? "good" : "off" }, r.verified ? "Untouched." : `Tampered with: ${r.problems.join("; ")}.`),
+      h("ul", { class: "checks" }, Object.entries(r.checks).map(([k, ok]) => h("li", { class: ok ? null : "off" }, CHECKS[k] ?? k))));
+  } catch (e) {
+    fill(out, h("p", { class: "off" }, `Could not check: ${e.message}`));
+  }
+  button.disabled = false;
+}
+
+$("detail").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+// ---- proof ---------------------------------------------------------------------
+async function showProof() {
+  const s = await api("/api/status").catch(() => null);
+  if (!s) return fill($("proof-out"), h("p", { class: "off" }, "Cannot reach the sensor."));
+  const url = `${location.origin}/proof.html#${s.ledger.head}`;
+  const here = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  fill($("proof-out"), h("div", { class: "scan" },
+    qr(url, "QR code holding the ledger fingerprint"),
+    h("div", {},
+      h("p", {}, `${num(s.ledger.blocks)} sealed ${s.ledger.blocks === 1 ? "block" : "blocks"}, signed by `, h("span", { class: "mono" }, s.ledger.sensor_id), "."),
+      h("p", { class: "mono" }, s.ledger.head),
+      here && h("p", { class: "note" }, "This page is open on a local address, which a phone cannot reach. Start the console with --host 0.0.0.0 and open it by this machine's network address, then scan."),
+      h("p", { class: "note" }, "Our page does the checking on your phone, so a determined liar could change the page as well. If that worries you, copy the fingerprint and check it with your own SHA-256 tool: the headers are at /api/ledger/headers."),
+      h("a", { href: `proof.html#${s.ledger.head}` }, "Open the check on this device"))));
+}
+
+// ---- adding captures -------------------------------------------------------------
+function say(out, text, bad) { out.textContent = text; out.className = bad ? "bad" : ""; }
+
+$("add").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.target, out = $("add-status"), button = form.querySelector("button"), file = form.file.files[0], sample = form.sample.value;
+  if (!file && !sample) return say(out, "Choose a capture first.", true);
+  button.disabled = true;
+  try {
+    let job;
+    if (file) {
+      const body = new FormData();
+      body.append("file", file);
+      say(out, `Uploading ${file.name}`);
+      job = await api("/api/pcap/upload", { method: "POST", body });
+    } else job = await api(`/api/samples/${encodeURIComponent(sample)}/analyze`, { method: "POST" });
+    for (;;) {
+      const j = await api(`/api/jobs/${job.job_id}`);
+      if (j.status === "failed") throw new Error(j.error);
+      if (j.status === "completed") { say(out, `Done: ${num(j.result.flows)} flows, ${num(j.result.alerts)} alerts.`); break; }
+      say(out, `Analysing, ${num(j.packets_processed)} packets so far`);
+      await new Promise(r => setTimeout(r, 400));
+    }
+    form.reset();
+    refresh();
+  } catch (err) {
+    say(out, err.message, true);
+  }
+  button.disabled = false;
+});
+
+api("/api/samples").then(({ samples }) => {
+  if (!samples.length) return;
+  for (const id of ["add", "cover"]) {
+    fill($(id).sample, h("option", { value: "" }, "pick one"), samples.map(s => h("option", {}, s)));
+    $(id + "-sample-label").hidden = false;
+  }
+}).catch(() => {});
+
+// ---- live events -----------------------------------------------------------------
+const EVENTS = {
+  alerts_updated: m => `${m.count} new ${m.count === 1 ? "alert" : "alerts"} from ${m.capture}. ${m.top}`,
+  job_queued: () => "Capture queued", job_completed: m => `Capture finished, ${m.alerts} alerts`,
+  job_failed: m => `Capture failed: ${m.error}`, live_stopped: m => `Live source stopped: ${m.status}`,
+};
+
+function connect() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data), text = EVENTS[m.type]?.(m);
+    if (!text) return;
+    $("feed").querySelector(".quiet")?.remove();
+    $("feed").prepend(h("li", {}, h("time", {}, new Date().toLocaleTimeString()), h("span", {}, text)));
+    while ($("feed").childElementCount > 60) $("feed").lastChild.remove();
+    refresh();
   };
+  ws.onclose = () => { setLink("bad", "connection lost, retrying"); setTimeout(connect, 2000); };
 }
 
-refreshStatus(); refreshAlerts(); connectWS();
-setInterval(refreshStatus, 5000);
+showEye($("cover"), $("eye-out"), $("cover-status"));
+route();
+refresh();
+connect();
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
