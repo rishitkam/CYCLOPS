@@ -1,0 +1,122 @@
+{
+  "Scan 1,000 ports on one machine": {
+    "knob": "ports per minute",
+    "noticed": {
+      "600": 1.0,
+      "60": 1.0,
+      "20": 1.0,
+      "10": 1.0,
+      "5": 1.0,
+      "4": 1.0,
+      "3": 1.0,
+      "2.5": 0.0,
+      "2": 0.0,
+      "1": 0.0
+    },
+    "quiet_at": 2.5,
+    "price": "6.7 hours instead of 1.7 minutes"
+  },
+  "Sweep 65,000 machines for one open port": {
+    "knob": "machines per minute",
+    "noticed": {
+      "600": 1.0,
+      "60": 1.0,
+      "20": 1.0,
+      "10": 1.0,
+      "6": 1.0,
+      "5": 1.0,
+      "4": 1.0,
+      "3": 0.0,
+      "2": 0.0
+    },
+    "quiet_at": 3,
+    "price": "15.0 days instead of 1.8 hours"
+  },
+  "Steal 1 GB to one server": {
+    "knob": "MB per five minutes",
+    "noticed": {
+      "500": 1.0,
+      "100": 1.0,
+      "20": 1.0,
+      "10": 1.0,
+      "6": 1.0,
+      "5": 1.0,
+      "4": 0.0,
+      "2": 0.0
+    },
+    "quiet_at": 4,
+    "price": "20.8 hours instead of 10.0 minutes"
+  },
+  "Smuggle 10 MB out inside DNS": {
+    "knob": "bytes per minute",
+    "noticed": {
+      "30000": 1.0,
+      "6000": 1.0,
+      "3000": 1.0,
+      "1000": 1.0,
+      "500": 1.0,
+      "250": 1.0,
+      "100": 1.0,
+      "75": 1.0,
+      "50": 0.0
+    },
+    "quiet_at": 50,
+    "price": "138.9 days instead of 5.6 hours"
+  },
+  "Knock a server over with SYNs": {
+    "knob": "SYNs per second",
+    "noticed": {
+      "2000": 1.0,
+      "500": 1.0,
+      "100": 1.0,
+      "60": 1.0,
+      "40": 1.0,
+      "30": 0.0,
+      "20": 0.0
+    },
+    "quiet_at": 30,
+    "price": "30 a second, which no real server feels"
+  },
+  "Flood a line with pings": {
+    "knob": "pings per second",
+    "noticed": {
+      "5000": 1.0,
+      "1000": 1.0,
+      "400": 1.0,
+      "200": 1.0,
+      "150": 0.0,
+      "100": 0.0
+    },
+    "quiet_at": 150,
+    "price": "about 1.2 Mbit/s, which no real line feels"
+  },
+  "Call home every five minutes for a day": {
+    "knob": "random delay, share of the interval",
+    "noticed": {
+      "0.0": 1.0,
+      "0.1": 1.0,
+      "0.2": 1.0,
+      "0.3": 1.0,
+      "0.4": 1.0,
+      "0.5": 1.0,
+      "0.7": 1.0,
+      "0.9": 1.0
+    },
+    "quiet_at": null,
+    "price": "never got quiet"
+  },
+  "The same, but with completely random pauses": {
+    "knob": "longest silence, in average gaps",
+    "noticed": {
+      "1.5": 1.0,
+      "2": 1.0,
+      "2.5": 0.9,
+      "3": 0.3,
+      "4": 0.0,
+      "5": 0.0,
+      "6": 0.0
+    },
+    "quiet_at": 3,
+    "price": "has to go silent for 15 minutes at a time, and write its own scheduler"
+  }
+}
