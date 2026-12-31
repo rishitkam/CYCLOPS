@@ -93,6 +93,25 @@ def test_editing_the_database_is_caught(state, table, where, change, problem):
         edit(app, table, where, change)
         r = c.get(f"/api/evidence/{ev}/verify").json()
         assert not r["verified"] and r["checks"][problem] is False and r["problems"]
+        assert c.get("/api/ledger/headers").json()["audit"]["altered"]      # the phone hears of it too
+
+
+def test_the_whole_record_is_read_again(state, monkeypatch):
+    app = boot()
+    monkeypatch.setattr(sys.modules["backend.app.evidence"], "AUDIT_EVERY_S", -1.0)
+    with TestClient(app.app) as c:
+        audit = lambda: c.get("/api/ledger/headers").json()["audit"]
+        assert audit()["altered"] == 0
+        upload(c, flood(state))
+        fine = audit()
+        assert fine["altered"] == 0 and fine["records"] == c.get("/api/status").json()["ledger"]["sealed_bundles"] > 0
+        with app.service._storage.engine.begin() as db:
+            db.execute(text("insert into detection_records select kind, 'ALT-9-9', replace(payload, 'EV-1-0', 'EV-9-9') "
+                            "from detection_records where kind='alerts' limit 1"))
+        assert audit()["first"] == "EV-9-9"                                 # an alert nobody sealed
+        with app.service._storage.engine.begin() as db:
+            db.execute(text("delete from evidence_bundles"))
+        assert audit()["altered"] >= fine["records"]
 
 
 def test_deleting_the_evidence_is_caught(state):

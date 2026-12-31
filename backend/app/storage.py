@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 from sqlalchemy import (JSON, Column, Float, Integer, MetaData, String, Table, create_engine,
                         delete, func, insert, select, update)
@@ -119,6 +119,10 @@ class Storage:
             row = c.execute(select(self.bundles).where(
                 self.bundles.c.evidence_id == evidence_id)).mappings().first()
         return dict(row) if row else None
+
+    def each_bundle(self) -> Iterator[dict[str, Any]]:
+        with self.engine.connect() as c:
+            yield from c.execution_options(yield_per=500).execute(select(self.bundles)).mappings()
 
     def count_bundles(self) -> int:
         with self.engine.connect() as c:

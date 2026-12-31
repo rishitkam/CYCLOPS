@@ -165,7 +165,7 @@ $("detail").addEventListener("click", e => { if (e.target === e.currentTarget) e
 
 // ---- proof ---------------------------------------------------------------------
 async function showProof() {
-  const s = await api("/api/status").catch(() => null);
+  const [s, { audit } = {}] = await Promise.all([api("/api/status"), api("/api/ledger/headers")]).catch(() => []);
   if (!s) return fill($("proof-out"), h("p", { class: "off" }, "Cannot reach the sensor."));
   const url = `${location.origin}/proof.html#${s.ledger.head}`;
   const here = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -173,6 +173,8 @@ async function showProof() {
     qr(url, "QR code holding the ledger fingerprint"),
     h("div", {},
       h("p", {}, `${num(s.ledger.blocks)} sealed ${s.ledger.blocks === 1 ? "block" : "blocks"}, signed by `, h("span", { class: "mono" }, s.ledger.sensor_id), "."),
+      h("p", { class: audit.altered ? "off" : "good" }, audit.altered ? `Read again just now: ${num(audit.altered)} no longer fit, starting with ${audit.first}: ${audit.why}.`
+        : `All ${num(audit.records)} sealed records were read again just now, and nothing has changed.`),
       h("p", { class: "mono" }, s.ledger.head),
       here && h("p", { class: "note" }, "This page is open on a local address, which a phone cannot reach. Start the console with --host 0.0.0.0 and open it by this machine's network address, then scan."),
       h("p", { class: "note" }, "Our page does the checking on your phone, so a determined liar could change the page as well. If that worries you, copy the fingerprint and check it with your own SHA-256 tool: the headers are at /api/ledger/headers."),

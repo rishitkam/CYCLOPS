@@ -6,6 +6,7 @@ the alert the console shows, and recomputes every hash from their contents.
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any
 
 from halfsight.evidence.keys import SigningKey
@@ -14,6 +15,7 @@ from halfsight.evidence.ledger import Block, EvidenceBundle, EvidenceLedger, Ver
 from .storage import STATE_DIR, Storage
 
 SENSOR_ID = "cyclops-01"
+AUDIT_EVERY_S = 5.0
 
 EXPLAIN = {
     "contents_match": "the sealed evidence was edited",
@@ -31,6 +33,8 @@ class EvidenceStore:
     def __init__(self, storage: Storage, key: SigningKey | None = None) -> None:
         self._storage = storage
         self._lock = threading.Lock()
+        self._reading = threading.Lock()
+        self._read: tuple[float, dict[str, Any]] | None = None
         self._key = key or SigningKey.load_or_create(STATE_DIR / "sensor.key")
         self._ledger = self._from_disk()
         if len(self._ledger.blocks) == 1 and not storage.load_blocks():
@@ -73,6 +77,40 @@ class EvidenceStore:
         return {"evidence_id": evidence_id, "verified": verdict.ok, "checks": verdict.checks,
                 "problems": [EXPLAIN[name] for name in verdict.failed],
                 "block": row.get("block_index")}
+
+    def audit(self) -> dict[str, Any]:
+        """Read every sealed record again and name the ones that no longer fit.
+
+        The chain alone cannot tell: it holds the hashes of the records, so it still looks
+        whole after somebody edits the record itself. Anyone may ask, so the answer is
+        reused for a few seconds."""
+        with self._reading:
+            if self._read is None or time.monotonic() - self._read[0] > AUDIT_EVERY_S:
+                self._read = (time.monotonic(), self._audit())
+            return self._read[1]
+
+    def _audit(self) -> dict[str, Any]:
+        with self._lock:                                        # a block and its records land together
+            head, disk = self._ledger.head, self._from_disk()
+            rows = [(r["evidence_id"], (r["block_index"], r["bundle_index"]), EvidenceBundle.from_dict(r["payload"]))
+                    for r in self._storage.each_bundle()]
+        promised = {(b.index, i): d for b in disk.blocks for i, d in enumerate(b.bundle_digests)}
+        wrong = {ev: "contents_match" for ev, spot, b in rows if promised.pop(spot, None) != b.digest()}
+        wrong |= {f"EV-{block}-{i}": "exists" for block, i in promised}
+        shown = {a["evidence_id"]: a for a in self._storage.load_records("alerts")}
+        sealed = {ev: b.alert for ev, _, b in rows}
+        for ev, alert in shown.items():
+            if ev not in sealed:
+                if self._storage.load_bundle(ev) is None:       # not merely sealed since we looked
+                    wrong.setdefault(ev, "exists")
+            elif any(alert.get(k, alert) != v for k, v in sealed[ev].items()):
+                wrong.setdefault(ev, "alert_matches")
+        if not disk.verify_chain()[0]:
+            wrong["the chain"] = "whole_chain"
+        elif not disk.contains_head(head):
+            wrong["the chain"] = "history_kept"
+        first = min(wrong, default=None)
+        return {"records": len(rows), "altered": len(wrong), "first": first, "why": first and EXPLAIN[wrong[first]]}
 
     def proof(self, evidence_id: str) -> dict[str, Any] | None:
         """A self-contained proof. `payload` is the exact text that was hashed."""

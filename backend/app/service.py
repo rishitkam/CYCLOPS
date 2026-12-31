@@ -356,6 +356,9 @@ class CyclopsService:
     def ledger_headers(self) -> list[dict[str, Any]]:
         return self._store.headers()
 
+    def audit(self) -> dict[str, Any]:
+        return self._store.audit()
+
     def knows_head(self, head: str) -> bool:
         return self._store.contains_head(head)
 

@@ -132,7 +132,8 @@ def get_proof(evidence_id: str):
 
 @app.get("/api/ledger/headers")
 def get_ledger_headers():
-    return {"headers": service.ledger_headers()}
+    """What a phone needs to recompute the chain, and what we find when we re-read the records behind it."""
+    return {"headers": service.ledger_headers(), "audit": service.audit()}
 
 
 @app.get("/api/ledger/check")
