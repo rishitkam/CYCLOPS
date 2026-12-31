@@ -23,7 +23,7 @@ function figures(d) {
     campus && tile(num(campus.packets), `real packets from a working university, one direction only, over ${campus.hours} hours`),
     campus && tile(campus.others_loud_per_hour, "loud alarms an hour about machines nobody says are infected"),
     families && tile(`${families.sealed.noticed_at_all} of ${families.sealed.families}`, "malware families noticed that we never looked at"),
-    rebuilt && tile(size(rebuilt.rebuilt_bytes), `worked out from one side. The recording says ${size(rebuilt.real_bytes)}`));
+    rebuilt && tile(size(rebuilt.rebuilt_bytes), `worked out from the other side, hiding each in turn. The recording says ${size(rebuilt.real_bytes)}`));
 }
 
 function campus(c) {
@@ -49,11 +49,11 @@ function families(f) {
 
 function rebuilt(r) {
   return h("section", {}, h("h2", {}, "How well we fill in the hidden half"),
-    h("p", { class: "note" }, `${num(r.rebuilt)} of ${num(r.halves)} TCP connections could be worked out; the rest we leave blank. Each answer comes with a range that should hold ${pct(r.promised)} of the time, tested on days the ranges were not made from.`),
-    table("Did the hidden side land inside the range we gave?", ["What they sent", "Connections", "Inside the range", "Worst day"], r.sizes.map(x => h("tr", {},
-      h("th", { scope: "row" }, x.size), cell("Connections", "n", num(x.connections)),
+    h("p", { class: "note" }, `We hid each side of every TCP conversation in turn and worked it out from the other, in five-minute pieces. ${num(r.rebuilt)} of ${num(r.halves)} hidden sides could be worked out; the rest we leave blank. Each answer comes with a range that should hold ${pct(r.promised)} of the time, tested on days the ranges were not made from.`),
+    table("Did the hidden side land inside the range we gave?", ["What they sent", "Hidden sides", "Inside the range", "Worst day"], r.sizes.map(x => h("tr", {},
+      h("th", { scope: "row" }, x.size), cell("Hidden sides", "n", num(x.connections)),
       cell("Inside the range", "n", share(x.inside), bar(x.inside, "built")), cell("Worst day", "n", share(x.worst_day))))),
-    h("p", { class: "note" }, `Half of all connections above 10 kB are off by less than ${under(r.median_error["10kB+"])}. The total is ${share(Math.abs(r.total_error))} ${r.total_error > 0 ? "over" : "under"} the recording. Some connections come out high and some low, so the total looks better than any single one. The recorder also dropped packets that our numbers still count.`),
+    h("p", { class: "note" }, `Half of all hidden sides above 10 kB are off by less than ${under(r.median_error["10kB+"])}. The total is ${share(Math.abs(r.total_error))} ${r.total_error > 0 ? "over" : "under"} the recording. Some come out high and some low, so the total looks better than any single one. The recorder also dropped packets that our numbers still count.`),
     r.sizes.some(x => x.worst_day < .8) && h("p", { class: "note" }, "The worst day has one cause. A machine outside was guessing remote desktop passwords all over the campus and hung up in the middle of every answer. The end of each answer was sent but never received, and we can only count what was received."));
 }
 

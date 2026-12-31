@@ -6,6 +6,10 @@ For every connection we know what we rebuilt and what was really sent. Sort them
 the rebuilt size (all we have in production), and keep the band that holds 90% of the
 real answers. Then the test that matters: build the bands without one capture and
 count how often that capture's real answers fall inside.
+
+What the results file calls a connection is one hidden side of one TCP conversation in one
+five-minute window. Every conversation is graded twice, with each side hidden in turn, and a
+long one again in every window. So the byte totals are both directions added together.
 """
 from __future__ import annotations
 
