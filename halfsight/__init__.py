@@ -9,4 +9,4 @@ from .types import Packet, UniFlow, Alert
 from .pipeline import Pipeline, FlowTable
 
 __all__ = ["Packet", "UniFlow", "Alert", "Pipeline", "FlowTable"]
-__version__ = "0.4.0"
+__version__ = "0.5.0"

@@ -22,7 +22,7 @@ from .detectors.recon import ReconExfilDetector
 from .evidence.ledger import EvidenceLedger, EvidenceBundle
 
 MODEL_ID = "halfsight-ensemble"
-MODEL_VERSION = "0.4.0"
+MODEL_VERSION = "0.5.0"
 
 # Services that are periodic by design: recursive DNS (covered by the DGA/tunnel
 # path) and NTP/chrony. A production build swaps this for a 2LD/ASN reputation
