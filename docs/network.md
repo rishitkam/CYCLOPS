@@ -54,9 +54,11 @@ print(stats.to_dict())
 Feed replayed packets into the HalfSight pipeline:
 
 ```python
+from halfsight import FlowTable
 from halfsight.replay import replay_pcap
 
-replay_pcap("pcaps/mixed.pcap", pipeline.ingest, speed=10)
+flows = FlowTable()
+replay_pcap("pcaps/mixed.pcap", flows.ingest, speed=10)
 ```
 
 Track replay progress:
@@ -75,7 +77,7 @@ replay = PcapReplay(
     progress_callback=on_progress,
 )
 for packet in replay.packets():
-    pipeline.ingest(packet)
+    flows.ingest(packet)
 ```
 
 Controls can be called from another thread:
