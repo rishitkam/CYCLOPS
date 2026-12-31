@@ -50,7 +50,8 @@ class BeaconResult:
 class SpectralBeaconDetector:
     def __init__(self, min_events: int = 8, pmin: float = 0.5, pmax: float = 3600.0,
                  n_periods: int = 4000, score_threshold: float = 0.62,
-                 max_fap: float = 1e-2, min_cycles: float = 4.0):
+                 max_fap: float = 1e-2, min_cycles: float = 4.0,
+                 min_kept: float = 0.6, max_cv: float = 0.6):
         self.min_events = min_events
         self.pmin = pmin
         self.pmax = pmax
@@ -58,6 +59,8 @@ class SpectralBeaconDetector:
         self.score_threshold = score_threshold
         self.max_fap = max_fap          # look-elsewhere-corrected FAP ceiling
         self.min_cycles = min_cycles    # must observe several beacon cycles
+        self.min_kept = min_kept        # share of expected check-ins that really came
+        self.max_cv = max_cv            # spread of the gaps relative to the median gap
 
     # ---- component signals -------------------------------------------------
     @staticmethod
@@ -150,13 +153,40 @@ class SpectralBeaconDetector:
         global_fap = min(1.0, m_eff * single_fap)            # look-elsewhere corrected
         return best_P, best_R, global_fap
 
+    def _calls(self, ts: np.ndarray, sizes: Optional[np.ndarray]):
+        """Merge connections opened together into one call.
+
+        A browser opens six or twenty sockets at once. Counted one by one they look like
+        overwhelming evidence for whatever period fits the page loads: on real campus
+        traffic that alone caused 9 out of 10 false beacons."""
+        for _ in range(3):
+            if len(ts) < self.min_events:
+                break
+            period = self.rayleigh_scan(ts)[0]
+            if not period:
+                break
+            first = np.r_[True, np.diff(ts) > period / 4]
+            if first.all():
+                break
+            if sizes is not None:
+                sizes = np.add.reduceat(sizes, np.flatnonzero(first))
+            ts = ts[first]
+        return ts, sizes
+
     # ---- top-level ---------------------------------------------------------
     def analyze(self, arrival_ts: List[float], payload_sizes: Optional[List[int]] = None) -> BeaconResult:
-        ts = np.array(sorted(arrival_ts), dtype=float)
+        order = np.argsort(np.asarray(arrival_ts, dtype=float), kind="stable")
+        ts = np.asarray(arrival_ts, dtype=float)[order]
+        sizes = None
+        if payload_sizes is not None and len(payload_sizes) == len(ts):
+            sizes = np.asarray(payload_sizes, dtype=float)[order]
+        flows = len(ts)
+        if flows >= self.min_events:
+            ts, sizes = self._calls(ts, sizes)
         n = len(ts)
         if n < self.min_events:
             return BeaconResult(False, None, 0.0, 0.0, None, n,
-                                {"reason": f"too few events ({n} < {self.min_events})"})
+                                {"reason": f"too few separate calls ({n} < {self.min_events})"})
 
         intervals = np.diff(ts)
         intervals = intervals[intervals > 0]
@@ -168,11 +198,10 @@ class SpectralBeaconDetector:
         signif = max(0.0, min(1.0, 1.0 - fap))
 
         size_reg = 0.5
-        if payload_sizes and len(payload_sizes) >= self.min_events:
-            sz = np.array(payload_sizes, dtype=float)
-            m = sz.mean()
+        if sizes is not None:
+            m = sizes.mean()
             if m > 0:
-                size_cv = float(sz.std() / m)
+                size_cv = float(sizes.std() / m)
                 size_reg = max(0.0, 1.0 - min(1.0, size_cv))
 
         # Fuse. Coherence + significance are the backbone; regularity and size
@@ -184,8 +213,10 @@ class SpectralBeaconDetector:
 
         # A real beacon must clear the corrected FAP AND have been observed over
         # several cycles — otherwise a few aperiodic events fake a period.
+        # ...and most ticks of the clock must have a call on them.
+        kept = min(1.0, n / (cycles + 1.0))
         is_beacon = (period is not None and fap < self.max_fap
-                     and cycles >= self.min_cycles and score >= self.score_threshold)
+                     and kept >= self.min_kept and cv <= self.max_cv and cycles >= self.min_cycles and score >= self.score_threshold)
         conf = score * min(1.0, cycles / 8.0) if is_beacon else score * 0.4
 
         return BeaconResult(
@@ -201,6 +232,8 @@ class SpectralBeaconDetector:
                 "interval_regularity": round(regularity, 4),
                 "size_regularity": round(size_reg, 4),
                 "cycles_observed": round(cycles, 1),
+                "checkins_kept": round(kept, 3),
+                "calls": n, "connections": flows,
                 "median_interval_s": round(float(np.median(intervals)), 3) if len(intervals) else None,
             },
         )
