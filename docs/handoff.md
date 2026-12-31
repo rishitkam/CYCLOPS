@@ -68,9 +68,9 @@ trained DGA model (`dga_model.npz`) is committed. Only `fetch_datasets.sh` +
 
 | Artifact | URL |
 |---|---|
-| Console  | https://claude.ai/code/artifact/9d977882-6f5b-4be5-9f34-ddaaaf6b8540 |
-| Dossier  | https://claude.ai/code/artifact/18b25c6e-2ea3-4ba9-a747-04258c4fd1de |
-| Evaluation | https://claude.ai/code/artifact/81beb59b-05f1-451f-9aff-626cd23ba36f |
+| Console  | [cyclops-console.html](../product/cyclops-console.html) |
+| Dossier  | [cyclops-dossier.html](../product/cyclops-dossier.html) |
+| Evaluation | [cyclops-eval.html](../product/cyclops-eval.html) |
 
 To update an artifact: edit its file in `product/`, then re-publish **the same
 file path** (Artifact tool) to keep the URL. The console `#ff` URL fragment
