@@ -16,9 +16,9 @@ import argparse
 import json
 import sys
 
+from .analyzer import Analyzer
 from .pcap import read_pcap
-from .pipeline import BENIGN_PERIODIC_PORTS, FlowTable, Pipeline
-from .types import UniFlow
+from .pipeline import FlowTable, Pipeline
 
 
 def run(path: str, backend: str = "auto", window_s: float = 60.0):
@@ -42,75 +42,17 @@ def run(path: str, backend: str = "auto", window_s: float = 60.0):
 
 def run_streaming(path: str, backend: str = "auto", window_s: float = 600.0,
                   max_channels: int = 200_000):
-    """Bounded-memory ingest for VERY large captures.
-
-    Processes tumbling time-windows of `window_s` seconds — only one window of
-    flows is ever held in memory — running every detector per window and deduping
-    alerts across windows into a single hash-chained ledger. Beacons whose period
-    is short relative to the window are caught in-window; to also catch long-period
-    beacons split across windows, a tiny per-channel list of flow-start times is
-    accumulated across the whole capture (just timestamps) and SPECTER runs once
-    over it at the end.
-    """
-    pipe = Pipeline(sensor_id="pcap-stream")
-    ft = FlowTable()
-    win_start = first_ts = last_ts = None
-    packets = windows = 0
-    alerts, seen = [], set()
-    channels = {}   # (src,dst) -> UniFlow holding only flow-start times/sizes (bounded)
-
-    def collect(a):
-        k = (a.threat, a.flow_key)
-        if k not in seen:
-            seen.add(k); alerts.append(a)
-
-    def flush(now):
-        nonlocal ft, windows
-        snap = ft.snapshot()
-        if snap:
-            for a in pipe.run_window(snap, now=now, window_s=window_s):
-                collect(a)
-            windows += 1
-            for f in snap:                              # accumulate lightweight beacon series
-                if f.dst_port in BENIGN_PERIODIC_PORTS:
-                    continue
-                key = (f.src_ip, f.dst_ip)
-                c = channels.get(key)
-                if c is None:
-                    if len(channels) >= max_channels:   # full: no NEW channels, but keep
-                        continue                        # feeding the ones we track
-                    c = channels[key] = UniFlow(f.src_ip, f.dst_ip, f.src_port, f.dst_port,
-                                                f.proto, start_ts=f.start_ts)
-                c.last_ts = max(c.last_ts, f.last_ts)
-                c.packets += f.packets; c.bytes += f.bytes
-                c.arrival_ts.append(f.start_ts); c.payload_sizes.append(f.bytes)
-                c.pkt_digests.extend(f.pkt_digests[:1])  # one raw-packet hash per check-in
-                if len(c.arrival_ts) > 256:
-                    for series in (c.arrival_ts, c.payload_sizes, c.pkt_digests):
-                        del series[:-256]
-        ft = FlowTable()
-
+    """Bounded-memory ingest for VERY large captures: the live analyzer, fed from a file."""
+    alerts: list = []
+    an = Analyzer(Pipeline(sensor_id="pcap-stream"), window_s=window_s, max_channels=max_channels,
+                  on_alerts=lambda found, now: alerts.extend(found))
     for p in read_pcap(path, backend=backend):
-        if first_ts is None:
-            first_ts = last_ts = win_start = p.ts
-        last_ts = max(last_ts, p.ts)
-        if p.ts - win_start >= window_s:
-            flush(win_start + window_s); win_start = p.ts
-        ft.ingest(p); packets += 1
-    now = (last_ts or 0.0) + 1.0
-    flush(now)
-
-    # global beacon pass — catches long-period beacons split across windows
-    for (src, dst), c in channels.items():
-        if ("c2_beaconing", f"{src}->{dst}") in seen:       # already caught in-window
-            continue
-        a = pipe.beacon_alert(src, dst, [c], c.arrival_ts, c.payload_sizes, now)
-        if a:
-            collect(a)
-    pipe.seal(now)
-    span = (last_ts - first_ts) if (first_ts is not None) else 0.0
-    return {"packets": packets, "windows": windows, "window_s": window_s,
-            "span_s": round(span, 2), "alerts": alerts, "ledger": pipe.ledger.summary()}
+        an.add_packet(p)
+    an.finish()
+    an.pipe.seal(an.clock + 1.0)
+    span = an.clock - an.first_ts if an.first_ts is not None else 0.0
+    return {"packets": an.packets, "windows": an.windows, "window_s": window_s,
+            "span_s": round(span, 2), "alerts": alerts, "ledger": an.pipe.ledger.summary()}
 
 
 def main(argv=None):

@@ -5,7 +5,7 @@ evidence-anchored alerts. Deterministic and replayable for forensic use.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 import hashlib
 
 from .types import Packet, UniFlow, Alert
@@ -57,6 +57,19 @@ class FlowTable:
         f.update(p)
         return f
 
+    def merge(self, f: UniFlow) -> None:
+        """Add an exported flow record; long connections arrive as several of them."""
+        k = (f.src_ip, f.dst_ip, f.src_port, f.dst_port, f.proto)
+        old = self.flows.get(k)
+        if old is None:
+            self.flows[k] = f
+            return
+        old.start_ts, old.last_ts = min(old.start_ts, f.start_ts), max(old.last_ts, f.last_ts)
+        for name in ("packets", "bytes", "data_packets", "syn", "synack", "fin", "rst", "ack", "psh"):
+            setattr(old, name, getattr(old, name) + getattr(f, name))
+        old.arrival_ts += f.arrival_ts
+        old.payload_sizes += f.payload_sizes
+
     def snapshot(self) -> List[UniFlow]:
         return list(self.flows.values())
 
@@ -75,6 +88,7 @@ class Pipeline:
         self.recon = ReconExfilDetector()
         self.encrypted = EncryptedSessionDetector(lambda q: self.dga.score(q).prob_dga, watchlist)
         self.ledger = ledger or EvidenceLedger(sensor_id)
+        self.wanted: Optional[Callable[[Alert], bool]] = None   # veto for repeats
 
     # ---- helpers -----------------------------------------------------------
     @staticmethod
@@ -106,7 +120,10 @@ class Pipeline:
 
     def _emit(self, alert: Alert, flow: UniFlow, features: dict, now: float,
               flows: Optional[List[UniFlow]] = None) -> Alert:
-        """Seal an alert. `flows` = every flow behind it, when it is more than one."""
+        """Seal an alert. `flows` = every flow behind it, when it is more than one.
+        A repeat that `wanted` turns down comes back without a bundle."""
+        if self.wanted is not None and not self.wanted(alert):
+            return alert
         pkt_hashes, hash_source = self._packet_hashes(flows or [flow])
         bundle = EvidenceBundle(
             alert=alert.to_record(), flow_record={
@@ -147,7 +164,9 @@ class Pipeline:
         return self._emit(a, flows[0], ev, now, flows)
 
     # ---- main --------------------------------------------------------------
-    def run_window(self, flows: List[UniFlow], now: float, window_s: float = 30.0) -> List[Alert]:
+    def run_window(self, flows: List[UniFlow], now: float, window_s: float = 30.0,
+                   urgent: bool = False) -> List[Alert]:
+        """`urgent`: only the checks that cannot wait for the window to close."""
         alerts: List[Alert] = []
 
         recon = self.recon.analyze_window(flows)
@@ -179,6 +198,9 @@ class Pipeline:
                       evidence=r.evidence)
             alerts.append(self._emit(a, r.flow, r.evidence, now,
                                      by_pair.get((r.src_ip, r.dst_ip))))
+
+        if urgent:
+            return alerts
 
         # 2) beaconing (per src->dst channel; event = flow start time)
         for (src, dst), fl in by_pair.items():

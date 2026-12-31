@@ -51,7 +51,8 @@ def make_flow(src: str, dst: str, sport: int, dport: int, proto: int, pkts: int,
     name = _PROTO.get(proto, "UDP")
     payload = max(0, octets - pkts * (_HEADERS[name] + 20 * (":" in src)))
     f = UniFlow(src, dst, sport, dport, name, start_ts=first, last_ts=max(first, last),
-                packets=pkts, bytes=payload, data_packets=pkts if payload else 0)
+                packets=pkts, bytes=payload, data_packets=pkts if payload else 0,
+                arrival_ts=[first], payload_sizes=[-(-payload // pkts) if pkts else 0])
     f.from_record = True
     if name == "TCP":
         f.syn, f.fin, f.rst, f.psh = (int(flags & b > 0) for b in (FLAG_SYN, FLAG_FIN, FLAG_RST, FLAG_PSH))
