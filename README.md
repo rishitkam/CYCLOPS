@@ -1,152 +1,160 @@
-<div align="center">
+# CYCLOPS
 
-# 👁 CYCLOPS
-### One eye on the wire. No blind spot it won't admit to.
+**Finds attacks on a network when you can only see one direction of the traffic.**
 
-**A unidirectional-first passive NDR for data-diode enclaves.**
-Smart India Hackathon 2026 · Problem Statement **26145** · **NTRO** · Theme: *Blockchain & Cybersecurity*
+Smart India Hackathon 2026, problem statement 26145 (NTRO).
 
-</div>
+Sensitive networks are often watched through a data diode: traffic is copied one way into
+a monitoring room, and nothing can go back. Usually only one side of each conversation makes
+it across. Most detectors quietly need both sides. CYCLOPS was built for the one.
 
----
-
-## The problem (PS 26145)
-
-Critical-infrastructure operators watch their gateway/peering links through a **hardware data diode**: traffic is copied **one way** into a monitoring enclave that has *no physical path back*. The enclave can see everything crossing the link but can **never send a probe, complete a handshake, or push a mitigation**. It must work purely from passively observed PCAP, exported flow records (NetFlow/IPFIX/sFlow) and derived metadata — detecting, classifying and scoring **SYN/UDP floods, Slowloris, DNS tunnelling, and DGA/C2 beaconing** in near real time, as labelled alerts with confidence scores and supporting evidence.
-
-## The bet
-
-Almost every detector ever shipped is **bidirectional-first** — it secretly assumes a round trip (the SYN-ACK, the request/response ratio, the RTT). On a diode you often see only *one direction*, and that assumption quietly breaks. Halving a two-sided model doesn't half-work; it **fails**, because the missing return half isn't missing at random — **its very absence is the signal.**
-
-CYCLOPS is built the other way around. It treats the unseen return half as an **inference target**: TCP leaks the far side into the headers you *do* see (cumulative-ACK receipts, timestamp echoes, retransmit backoff), so we reconstruct a **phantom bi-flow** with a calibrated uncertainty band, then detect in the **timing and information domains** that survive one-way visibility *and* encryption — and seal every probabilistic alert into **diode-rooted, court-reproducible evidence.**
-
-> CYCLOPS doesn't degrade gracefully on one-way input. It gets **stronger** by inferring the half everyone else throws away.
-
----
-
-## What's in this repo
-
-| Deliverable | What it is | Where |
-|---|---|---|
-| 🖥️ **Live SOC console** | Interactive command console — watch CYCLOPS detect all four threats in sequence, with the Ghost-Half reconstruction, a real in-page Lomb-Scargle periodogram, explainable CALIBER alert cards, and a WIRESEAL tamper demo. | [`product/cyclops-console.html`](product/cyclops-console.html) · **[open ▶](https://claude.ai/code/artifact/9d977882-6f5b-4be5-9f34-ddaaaf6b8540)** |
-| 📄 **Dossier** | The editorial brief: the one-way thesis, all eight novel cores, architecture, honest differentiation, KPIs and roadmap. | [`product/cyclops-dossier.html`](product/cyclops-dossier.html) · **[open ▶](https://claude.ai/code/artifact/18b25c6e-2ea3-4ba9-a747-04258c4fd1de)** |
-| 📊 **Evaluation report** | The **measured** results (recall, calibration coverage, reconstruction error, jitter robustness, custody) rendered from a real eval run. | [`product/cyclops-eval.html`](product/cyclops-eval.html) · **[open ▶](https://claude.ai/code/artifact/81beb59b-05f1-451f-9aff-626cd23ba36f)** |
-| ⚙️ **Reference engine** | A **real, runnable** Python core (`halfsight`) that ingests one-directional traffic and produces scored, evidence-anchored alerts, plus a seeded eval harness. Not a mock — the detection maths runs. | [`halfsight/`](halfsight/) |
-
-### Run the engine in 30 seconds
+It works out the missing side where the traffic gives it away, says so when it cannot, and
+seals every alert so that someone who does not trust you can check it was never edited.
 
 ```bash
-pip install -r requirements.txt      # numpy only
-python3 demo.py
+pip install -e ".[console]"
+python demo.py          # every attack in the brief, found from one direction
+cyclops scan pcaps/real/campus-one-infected.pcap    # 15 real minutes of a campus. Who is infected?
+cyclops serve           # the console, at http://localhost:8000
 ```
 
-It synthesises benign + all four attack classes over **one-directional** traffic and prints ranked alerts, then flips one byte of sealed evidence to prove tamper-detection. Sample output:
+[Setup](docs/SETUP.md) · [on a live link](docs/DEPLOY.md) · [a five-minute demo](docs/demo.md) · [how it works inside](docs/engine.md) · [what it cannot do yet](docs/progress.md)
 
-```
-[CRITICAL] 0.92  c2_beaconing    C2 beacon 10.0.0.5 -> 203.0.113.66 every ~59.7s (jitter 13.0%)
-[CRITICAL] 0.89  syn_flood       SYN flood against 203.0.113.10  (60 SYN/s, 599 spoofed src, cookie-flip)
-[HIGH]     0.74  dns_tunnelling  DNS tunnel over tunnel-c2.net: ~720 B uplink encoded
-[MEDIUM]   0.66  slowloris       Slowloris against 203.0.113.20  (30 conns, 4.6 B/s)
-   chain verification: INTACT ✓
-   after tampering with block #1: TAMPER DETECTED ✗ at block #1
-```
+## How do you see what is not there?
 
-### Run it on a real `.pcap` capture
+Every TCP packet carries a receipt for what its sender has received so far. We watch one side,
+add up its receipts, and know how much the other side sent.
 
-Not a simulation — the pipeline parses genuine Ethernet/IP/TCP/UDP/DNS bytes (pure Python; reads `.pcap` and Wireshark's default `.pcapng`, IPv4 and IPv6):
+On 13 days of real traffic from a university, we hid each side of every conversation in
+turn and worked it out from the other. The hidden sides had sent **439.3 GB**. We got
+**438.1 GB**. Some came out high and some low, so here is the stricter number: of the
+6.1 million hidden sides that carried anything, half were right to within 0.1%, and 91% to
+within 10%.
 
-```bash
-python3 -m eval.make_pcaps                        # write labeled real .pcap files to pcaps/
-python3 -m halfsight.ingest pcaps/mixed.pcap      # run CYCLOPS on a real capture
-python3 -m halfsight.ingest your_own_capture.pcap # ...or point it at any capture / tap dump
-```
+Each answer comes with a range that should hold the truth nine times in ten. On days left out
+when the ranges were made, it did 92 to 94% of the time.
 
-Point it at any capture from your own tap, Wireshark's sample set, or a diode. `benign.pcap` → *no threats detected*; `mixed.pcap` → all four threats, evidence sealed.
+You can try this in the console: **Cover one eye** takes a two-way capture, throws half away,
+rebuilds it, and only then shows you the real half.
 
-### Retrain the DGA model on the real dataset
+## What it finds
 
-The trained model (`halfsight/dga_model.npz`, ~8 MB) ships committed, so it works out of the box. To reproduce it from the real corpus:
+| | How, from one side |
+|---|---|
+| SYN, UDP and ping floods, reflected floods | rates, and whether the callers are real machines or forged addresses |
+| Slowloris | many connections that are held open and hardly speak |
+| DNS tunnels | how much could be hidden in the names a machine asks for |
+| Machine-made domains (DGA) | a model trained on 25 malware families, then a test of whether luck explains it |
+| Malware calling home | calls on a clock, new connections or one kept open for days |
+| Malware inside TLS | what the greeting looks like, plus sizes and timing. Nothing is decrypted |
+| Scans, and data leaving | who never answers, and how much went out against what came back |
 
-```bash
-./datasets/fetch_datasets.sh        # pulls the chrmor 25-family DGA dataset + OpenDNS top-10k (public)
-python3 -m eval.train_dga           # trains the char-n-gram MLP, ~2 min, held-out test report
-```
+It reads captures, live interfaces, NetFlow v5/v9, IPFIX and sFlow.
 
----
+## Does it work?
 
-### Measured results (not asserted)
+All of this comes from scripts in `eval/`, and the console shows the same files under
+**Field results**. Nothing is typed in by hand.
 
-Run `python3 -m eval.run_eval 30` — seeded, labeled, one-directional traffic, ~3s:
+**A real campus.** 111 hours of CTU-13, 291 million packets leaving a university with a
+few hundred machines busy at a time, some of them infected on purpose. We kept one direction only.
 
-| Metric | Result | Notes |
-|---|---|---|
-| **Detection macro F1** | **0.967** | 7 threat classes; overt recall **100%**, stealth **90%** |
-| **False-alarm rate** | **0%** | 90 benign scenarios incl. flash-crowd, CDN, NTP — zero false alarms |
-| **GHOSTFLOW reconstruction** | **±4.3%** median | reverse-byte error vs withheld ground truth (200 flows) |
-| **CALIBER coverage** | **0.90 → 0.90** | empirical conformal coverage tracks nominal 1−α exactly |
-| **SPECTER robustness** | **0% Poisson FP** | look-elsewhere-corrected; detects to ~20–30% jitter (scales with observation) |
-| **Spoof vs flash-crowd** | **100%** | separated from inbound-only data via PULSE liveness |
-| **WIRESEAL tamper localisation** | **100%** | exact leaf/alert identified |
-| **DGA model (trained on real data)** | **AUC 0.970** · F1 0.90 | char-n-gram MLP on **25 real DGA families** (337k domains) vs real Alexa/OpenDNS legit — ~2× the heuristic's recall (54%→94%); arithmetic families 95–99%, dictionary families need cross-host WordGraph |
+| Day, malware | Hours | Machines | Infected: loud alerts | Everyone else: loud | Everyone else: quiet |
+|---|---|---|---|---|---|
+| **1, Neris** | 6.1 | 383 | 2 (scan) | 4 | 272 |
+| **2, Neris** | 4.2 | 381 | 2 (scan) | 4 | 249 |
+| **3, Rbot** | 66.8 | 389 | 2 (scan) | 8 | 217 |
+| 4, Rbot | 4.2 | 374 | 2 (scan) | 4 | 232 |
+| 5, Virut | 0.5 | 261 | 1 (scan) | 0 | 36 |
+| 6, Donbot | 2.1 | 354 | 2 (scan) | 0 | 167 |
+| 7, Sogou | 0.3 | 251 | missed | 0 | 39 |
+| 8, Murlo | 1.5 | 360 | 1 (scan) | 0 | 142 |
+| **9, Neris** | 5.2 | 389 | 20 (scan) | 2 | 243 |
+| 10, Rbot | 2.5 | 351 | 2 (ping flood, UDP flood) | 1 | 168 |
+| 11, Rbot | 0.3 | 231 | 1 (ping flood) | 0 | 23 |
+| 12, NSIS.ay | 1.2 | 314 | missed | 0 | 97 |
+| 13, Virut | 16.4 | 376 | 2 (scan) | 1 | 157 |
 
-Confusion is clean: every error is an attack scored *benign* (a stealth miss) — **never a wrong-class mis-attribution**. Full breakdown in the [evaluation report](https://claude.ai/code/artifact/81beb59b-05f1-451f-9aff-626cd23ba36f).
+Days in bold were opened once, at the very end, with the detectors frozen. Machines known to be
+clean got no loud alert on any day.
 
-### Validated on REAL attack captures — 8/8
+"Everyone else" was never labelled. That is 24 loud alerts in 111 hours, and we count every one,
+because someone has to read them. Some are real scans: one machine tried 1,000 ports on another in two
+seconds. Eight went to the BitTorrent port and are most likely just that. We left them in, because
+tuning them away after seeing the answers would make this table worth less.
 
-Not just synthetic. CYCLOPS is run on **genuinely-real public captures**, one per threat class, and detects **all of them**:
+**62 malware families.** 159 captures, 6,635 hours. We built with one half of the families
+open and the other half sealed, and scored the sealed half without looking at why it missed.
 
-```bash
-./pcaps/real/fetch_real_captures.sh    # pull the real captures (public sources)
-python3 -m eval.validate_real          # run CYCLOPS on each, check detection
-```
-
-| Real capture | Threat | Detected | Source |
+| | Families | Noticed | Loud alert |
 |---|---|---|---|
-| spoofed SYN flood (37k pkts) | `syn_flood` | ✓ 0.89 | [StopDDoS/packet-captures](https://github.com/StopDDoS/packet-captures) |
-| TCP SYN-ACK reflection | `reflection_amplification` | ✓ 0.90 | StopDDoS |
-| IPsec/ISAKMP amplification | `reflection_amplification` | ✓ 0.90 | StopDDoS |
-| DNS-ANY amplification (20k pps) | `reflection_amplification` | ✓ 0.90 | StopDDoS |
-| iodine DNS tunnel (17k queries) | `dns_tunnelling` | ✓ 0.81 | [DNS-Tunnel-Datasets](https://github.com/ggyggy666/DNS-Tunnel-Datasets) |
-| dnscat2 DNS tunnel (C2) | `dns_tunnelling` | ✓ 0.94 | DNS-Tunnel-Datasets |
-| Slowloris (500 slow conns) | `slowloris` | ✓ 0.90 | [abastin99/PCAP_files](https://github.com/abastin99/PCAP_files) |
-| **Cobalt Strike C2 beacon + DGA** | `c2_beaconing` + `dga_domain` | ✓ 1.00 | [malware-traffic-analysis.net](https://www.malware-traffic-analysis.net/) |
+| Open | 34 | 28 | 8 |
+| Sealed | 28 | 23 | 7 |
+| Clean machines, 25.6 hours | | 0 | 0 |
 
-On the real Cobalt Strike capture, SPECTER recovered the **120s beacon interval at R=0.9997** and the trained model flagged the generated domains — both threats, one real malware pcap. Finding real data exposed and fixed **5 real bugs** (an O(n²) blowup on high-volume DNS, a reflection false-positive on normal resolver traffic, missing amplifier ports, TCP SYN-ACK reflection, and a tunnel detector over-tuned to synthetic subdomains).
+Most malware gets a quiet note and not a loud alarm. A program that calls a server on a clock
+could be malware or a weather widget, and we do not pretend to know which.
 
-## The eight cores
+**Which machine to open first.** For the quiet ones there is a ranking. Most of it is a model
+trained on 11,297 five-minute windows of 57 malware families, never the one it is tested
+on. The rest is one plain count: how many machines never answered.
 
-Each only makes sense *because* the wire speaks one direction. The moat is an **inference-and-honesty layer** no bidirectional NDR has.
+| How far down the list is the infected machine? | Model, seen side only | Model | Plain count | Both |
+|---|---|---|---|---|
+| Nine days we learned from | 20.4% | 6.8% | 16.5% | 5.8% |
+| **Four days opened once, at the end** | 2.2% | 0.9% | first | **0.1%** |
 
-| Core | Role | The one-way trick |
-|---|---|---|
-| **GHOSTFLOW** | Half-flow reconstruction | Cumulative-ACK deltas recover the peer's return byte volume; a shadow TCP FSM tracks the unseen side → a phantom bi-flow with a variance band. |
-| **PULSE** | Liveness oracle | TSecr echo + RTO backoff + a visible third-ACK *prove* the peer answered without a round trip — kills the biggest one-way false positive (asymmetric routing ≠ half-open flood). |
-| **VANTAGE** | Which-half routing | Infers whether you see client→server or server→client and routes to a detector bank built for that vantage. |
-| **SPECTER** | Spectral beaconing | Lomb-Scargle periodogram over egress flow-initiations; its analytic false-alarm probability *is* the confidence. Survives jitter; needs no completeness. |
-| **BABEL** | DNS language + covert-capacity | Char/word models for DGAs + an information bound that **meters exfil throughput** ("~N kbps"), asserting a live tunnel from poll cadence alone. |
-| **BACKLOG ORACLE** | DoS mechanism | Little's-Law "SYN-RECV backlog % / ETA-to-exhaustion" + the victim's own SYN-cookie regime-flip — the actual mechanism, not a pps proxy. |
-| **CALIBER** | Honest confidence | Conformal coverage guarantee with reconstruction variance propagated in — the band **widens when it leaned on inference**. Observed / Inferred / Assumed + TreeSHAP. |
-| **WIRESEAL** | Custody + federation | Diode-rooted Merkle chain-of-custody sealing the *inference chain*; opposite-half federation lets two enclaves attest a bi-flow event without sharing raw PCAP. |
+We committed the rule before opening those four days. All four had scanners or spammers on
+them, which the plain count finds by itself. The model earns its place on machines that flood
+one victim, where the count is lost.
 
----
+**Ordinary browsing.** 800 machines visiting 20 to 1,000 real websites each: no loud alerts.
+This was a real bug once. 300 normal sites used to get you called infected two times in three.
 
-## Architecture
+**Public attack captures.** 8 out of 8, with the right name and nothing else raised.
 
-```
-CAPTURE ─▶ STREAM ─▶ HALFSIGHT ─▶ DETECTORS ─▶ CALIBER ─▶ WIRESEAL
-AF_XDP     Redpanda   GHOSTFLOW    FLOODLIGHT   conformal   Merkle +
-ns-stamp   → Flink    PULSE        HOURGLASS    confidence  HSM-signed
-drop-acct  sketches   VANTAGE      BABEL·SPECTER +TreeSHAP  ledger
-```
+**What hiding costs.** Anyone can hide by going slowly, so we measured how slowly.
 
-Every stage runs on **one direction only**, deterministic and replayable for forensic use. See the [Dossier](product/cyclops-dossier.html) for the full layer detail and the graceful-degradation matrix (QUIC/HTTP-3, DoH/DoT, sampled sFlow).
+| To do this unseen | It takes |
+|---|---|
+| Scan 1,000 ports on one machine | 6.7 hours instead of 1.7 minutes |
+| Try 65,000 machines for one open port | 15 days instead of 1.8 hours |
+| Steal 1 GB | 20.8 hours instead of 10 minutes |
+| Smuggle 10 MB out in DNS | 139 days instead of 5.6 hours |
 
-## Honest about scope
+## Where it is blind
 
-DGA lexical scoring, beacon periodicity, entropy-based tunnelling and volumetric flood detection are table-stakes — we don't claim to have invented them. Our contribution is the **unidirectional-first** reframing and the honesty layer around them, and we route around our own limits (encrypted transport, sampled feeds) with explicit graceful degradation rather than overselling.
+- Traffic that never crosses the tap. One infected machine attacking its neighbour is invisible.
+- QUIC hides the greeting and the receipts, so the hidden side stays hidden.
+- Flow records have no receipts and no names in them. Packets are better.
+- Malware that talks to popular web services a few times a day looks like a person doing that.
+- Made-up domains built from dictionary words, when there are only a few to go on.
+- The campus recordings are from 2011. The malware is newer, but was mostly run in a lab.
 
----
+## Evidence nobody has to take on trust
 
-<div align="center">
-<sub>Built for SIH 2026 · PS 26145 · NTRO. KPI figures are targets/illustrative on the reference trace; the detection maths is genuinely computed.</sub>
-</div>
+Each alert is sealed with the packets' hashes and the measurements behind it into a chain of
+signed blocks. Change a byte anywhere and the check fails and says where. Scan the code on the
+**Proof** page with a phone: later, the phone works out the whole chain itself and compares it with
+the moment you scanned, while the sensor reads every record behind it again.
+
+Marking something as normal also goes into the chain, with the reason. That is the first thing
+an intruder would do.
+
+## What is not ours
+
+Measuring round trips from one side is from 2002. Beacon hunting by its rhythm, DGA models and
+Merkle trees are all well known, and Suricata has a one-sided mode. In a short search we found
+no tool built around working out the missing side and carrying the doubt into the alert.
+What we read and what we did with it is in [docs/research.md](docs/research.md), including the
+ideas that did not work.
+
+## Data
+
+- [CTU-13](https://www.stratosphereips.org/datasets-ctu13): García, Grill, Stiborek and Zunino, *An empirical comparison of botnet detection methods*, 2014. CC BY 4.0. The campus capture in `pcaps/real/` is 15 minutes of its day 6, headers only, every address swapped
+- [Malware Capture Facility Project](https://www.stratosphereips.org/datasets-malware), Stratosphere Laboratory, CTU Prague
+- [Tranco](https://tranco-list.eu) top sites, OpenDNS top domains, and a public 25-family DGA set
+- Attack captures from [StopDDoS](https://github.com/StopDDoS/packet-captures), [DNS-Tunnel-Datasets](https://github.com/ggyggy666/DNS-Tunnel-Datasets), [abastin99/PCAP_files](https://github.com/abastin99/PCAP_files) and [malware-traffic-analysis.net](https://www.malware-traffic-analysis.net/)
+
+The [original pitch](product/cyclops-dossier.html) is still here. It describes where we
+wanted to go, and some of it is not built. This page is what is.
