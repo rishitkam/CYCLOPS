@@ -47,6 +47,11 @@ def is_home(ip: np.ndarray) -> np.ndarray:
     return ip >> 16 == (147 << 8 | 32)
 
 
+def one_machine(ip: np.ndarray) -> np.ndarray:
+    """Not multicast, not broadcast: talking to everyone is not calling someone."""
+    return (ip >> 28 != 14) & (ip != 0xFFFFFFFF)
+
+
 def flip(h: HalfFlows) -> HalfFlows:
     """The same traffic seen from the receiving end."""
     return HalfFlows(h.cols | {"src": h.dst, "dst": h.src, "sport": h.dport, "dport": h.sport})
@@ -145,7 +150,7 @@ def extract(s: int, path: str) -> dict:
         real = np.where(rev >= 0, h.bytes[rev], 0)
         seen = (rev >= 0) & (h.pkts[rev] > h.rst[rev])          # a bare RST is not an answer
         for view, flowset, truth in (("out", h, {"bytes": real, "seen": seen}), ("in", flip(h), None)):
-            home = is_home(flowset.src) & ~is_home(flowset.dst)
+            home = is_home(flowset.src) & ~is_home(flowset.dst) & one_machine(flowset.dst)
             ids, f = host_features(flowset, WINDOW_S, home, truth)
             if len(ids):
                 names = PLAIN + GHOST + (TRUTH if truth else [])
