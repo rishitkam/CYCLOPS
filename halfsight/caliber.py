@@ -14,9 +14,30 @@ see ``eval/`` for the harness that measures it across alpha and reports the gap.
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from functools import lru_cache
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+import json
 import math
+
+
+@lru_cache(maxsize=1)
+def _ranges() -> dict:
+    return json.loads(Path(__file__).with_name("ghost_ranges.json").read_text())
+
+
+def reply_range(rebuilt: int) -> Tuple[int, int]:
+    """Where the real reply should be, nine times out of ten, given the rebuilt one.
+
+    The widths were measured on real two-way traffic and tested on captures that were
+    not used to set them (eval/ghost_ranges.py)."""
+    if rebuilt <= 0:
+        return 0, 0
+    r = _ranges()
+    k = bisect_right(r["from"], rebuilt) - 1
+    return (max(0, math.floor(rebuilt * (1 - r["less"][k]))), math.ceil(rebuilt * (1 + r["more"][k])))
 
 
 def _quantile(sorted_vals: List[float], q: float) -> float:

@@ -1,0 +1,115 @@
+{
+  "level": 0.9,
+  "scenarios": [
+    5,
+    7,
+    10,
+    11,
+    12
+  ],
+  "connections": 636107,
+  "bands": {
+    "under 1 kB": {
+      "less": 1.122018,
+      "more": 0.501187,
+      "connections": 378999
+    },
+    "1 to 10 kB": {
+      "less": 0.001,
+      "more": 0.141254,
+      "connections": 185273
+    },
+    "10 to 100 kB": {
+      "less": 8.9e-05,
+      "more": 0.050119,
+      "connections": 60357
+    },
+    "100 kB to 1 MB": {
+      "less": 1e-05,
+      "more": 0.063096,
+      "connections": 9633
+    },
+    "over 1 MB": {
+      "less": 1e-06,
+      "more": 0.050119,
+      "connections": 1845
+    }
+  },
+  "held_out_coverage": {
+    "5": {
+      "all": 0.9583,
+      "under 1 kB": 0.9669,
+      "1 to 10 kB": 0.9597,
+      "10 to 100 kB": 0.9019,
+      "100 kB to 1 MB": 0.9348,
+      "over 1 MB": 0.9296
+    },
+    "7": {
+      "all": 0.9522,
+      "under 1 kB": 0.9561,
+      "1 to 10 kB": 0.9532,
+      "10 to 100 kB": 0.9245,
+      "100 kB to 1 MB": 0.937,
+      "over 1 MB": 0.9598
+    },
+    "10": {
+      "all": 0.9442,
+      "under 1 kB": 0.9573,
+      "1 to 10 kB": 0.9344,
+      "10 to 100 kB": 0.8907,
+      "100 kB to 1 MB": 0.9651,
+      "over 1 MB": 0.9666
+    },
+    "11": {
+      "all": 0.9398,
+      "under 1 kB": 0.948,
+      "1 to 10 kB": 0.9379,
+      "10 to 100 kB": 0.8997,
+      "100 kB to 1 MB": 0.9132,
+      "over 1 MB": 0.8302
+    },
+    "12": {
+      "all": 0.9509,
+      "under 1 kB": 0.9576,
+      "1 to 10 kB": 0.9484,
+      "10 to 100 kB": 0.9183,
+      "100 kB to 1 MB": 0.9446,
+      "over 1 MB": 0.93
+    }
+  },
+  "rebuilding": {
+    "tcp_halves": 723674,
+    "rebuilt": 678660,
+    "real_bytes": 34006927157,
+    "rebuilt_bytes": 34955730158,
+    "total_error": 0.0279,
+    "by_real_size": {
+      "any": {
+        "connections": 594023,
+        "median_error": 0.0008912509381337459,
+        "within_1pct": 0.8257,
+        "within_10pct": 0.8868
+      },
+      "1kB+": {
+        "connections": 265205,
+        "median_error": 0.00015848931924611142,
+        "within_1pct": 0.8717,
+        "within_10pct": 0.9238
+      },
+      "10kB+": {
+        "connections": 74602,
+        "median_error": 3.5481338923357534e-05,
+        "within_1pct": 0.8669,
+        "within_10pct": 0.9443
+      },
+      "100kB+": {
+        "connections": 12433,
+        "median_error": 8.91250938133746e-06,
+        "within_1pct": 0.7978,
+        "within_10pct": 0.9443
+      }
+    },
+    "round_trips": 236054,
+    "round_trips_within_10pct_or_5ms": 0.857
+  }
+}

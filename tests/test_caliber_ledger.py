@@ -123,3 +123,14 @@ def test_key_is_private_and_stable(tmp_path):
     a, b = SigningKey.load_or_create(path), SigningKey.load_or_create(path)
     assert a.public_hex == b.public_hex
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+def test_reply_range_holds_the_number_and_narrows_with_size():
+    from halfsight.caliber import reply_range
+    assert reply_range(0) == (0, 0)
+    width = []
+    for n in (500, 5_000, 50_000, 5_000_000):
+        low, high = reply_range(n)
+        assert 0 <= low <= n <= high
+        width.append((high - low) / n)
+    assert width[0] > width[1] > width[2] >= width[3]
