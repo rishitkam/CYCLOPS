@@ -1,0 +1,1784 @@
+{
+ "open": {
+  "families": 34,
+  "captures": 67,
+  "raised_loudly": 8,
+  "noticed_at_all": 28,
+  "captures_loud": 16,
+  "clean_machines": {
+   "captures": 7,
+   "hours": 0.5,
+   "loud": 0,
+   "quiet": 0
+  }
+ },
+ "sealed": {
+  "families": 28,
+  "captures": 71,
+  "raised_loudly": 7,
+  "noticed_at_all": 23,
+  "captures_loud": 16,
+  "clean_machines": {
+   "captures": 14,
+   "hours": 25.1,
+   "loud": 0,
+   "quiet": 0
+  }
+ },
+ "captures": [
+  {
+   "name": "M273-1",
+   "hours": 61.26,
+   "packets": 19446,
+   "family": "Trickbot",
+   "threats": [
+    "encrypted_c2"
+   ],
+   "loud": [
+    "encrypted_c2"
+   ],
+   "first_loud_min": 53.0
+  },
+  {
+   "name": "M324-1",
+   "hours": 29.99,
+   "packets": 12186,
+   "family": "Trickbot",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M266-1",
+   "hours": 32.51,
+   "packets": 19789,
+   "family": "Trickbot",
+   "threats": [
+    "encrypted_c2"
+   ],
+   "loud": [
+    "encrypted_c2"
+   ],
+   "first_loud_min": 26.4
+  },
+  {
+   "name": "M302-1",
+   "hours": 22.41,
+   "packets": 9632,
+   "family": "Trickbot",
+   "threats": [
+    "encrypted_c2"
+   ],
+   "loud": [
+    "encrypted_c2"
+   ],
+   "first_loud_min": 10.0
+  },
+  {
+   "name": "M277-1",
+   "hours": 38.07,
+   "packets": 19292,
+   "family": "Trickbot",
+   "threats": [
+    "encrypted_c2"
+   ],
+   "loud": [
+    "encrypted_c2"
+   ],
+   "first_loud_min": 10.1
+  },
+  {
+   "name": "M259-1",
+   "hours": 499.82,
+   "packets": 28710,
+   "family": "Dridex",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M153-1",
+   "hours": 196.27,
+   "packets": 11390,
+   "family": "Dridex",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M251-1",
+   "hours": 224.89,
+   "packets": 19808,
+   "family": "Dridex",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M107-1",
+   "hours": 170.81,
+   "packets": 83651,
+   "family": "Dridex",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M113-1",
+   "hours": 261.67,
+   "packets": 14147,
+   "family": "Dridex",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M108-1",
+   "hours": 170.43,
+   "packets": 83469,
+   "family": "Cridex",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M109-1",
+   "hours": 19.96,
+   "packets": 27687,
+   "family": "Cridex",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M67-3",
+   "hours": 14.47,
+   "packets": 8147,
+   "family": "Cridex",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M61-2",
+   "hours": 32.99,
+   "packets": 54512,
+   "family": "Sality",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M61-3",
+   "hours": 64.4,
+   "packets": 54996,
+   "family": "Sality",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M66-1",
+   "hours": 26.03,
+   "packets": 48698,
+   "family": "Sality",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M368-2",
+   "hours": 48.01,
+   "packets": 34213,
+   "family": "Sality",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M276-2",
+   "hours": 112.23,
+   "packets": 34610,
+   "family": "Emotet",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M271-1",
+   "hours": 62.33,
+   "packets": 28002,
+   "family": "Emotet",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M264-1",
+   "hours": 87.3,
+   "packets": 26563,
+   "family": "Emotet",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M114-3",
+   "hours": 106.73,
+   "packets": 83462,
+   "family": "Emotet",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M119-2",
+   "hours": 111.26,
+   "packets": 84868,
+   "family": "Emotet",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M122-2",
+   "hours": 134.34,
+   "packets": 95718,
+   "family": "Emotet",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M25-3",
+   "hours": 1.58,
+   "packets": 2822,
+   "family": "Zeus",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M25-4",
+   "hours": 19.17,
+   "packets": 32448,
+   "family": "Zeus",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain",
+    "many_clocks"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M165-1",
+   "hours": 48.98,
+   "packets": 38976,
+   "family": "Zeus",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M78-2",
+   "hours": 0.56,
+   "packets": 6167,
+   "family": "Zeus",
+   "threats": [
+    "c2_beaconing",
+    "encrypted_c2"
+   ],
+   "loud": [
+    "encrypted_c2"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M290-1",
+   "hours": 0.3,
+   "packets": 825,
+   "family": "WannaCry",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M292-1",
+   "hours": 0.18,
+   "packets": 9092,
+   "family": "WannaCry",
+   "threats": [
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 8.1
+  },
+  {
+   "name": "M256-1",
+   "hours": 0.25,
+   "packets": 33504,
+   "family": "WannaCry",
+   "threats": [
+    "data_exfiltration",
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 2.7
+  },
+  {
+   "name": "M253-1",
+   "hours": 0.21,
+   "packets": 18494,
+   "family": "WannaCry",
+   "threats": [
+    "dga_domain",
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 4.9
+  },
+  {
+   "name": "M252-1",
+   "hours": 0.14,
+   "packets": 5266,
+   "family": "WannaCry",
+   "threats": [
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 5.3
+  },
+  {
+   "name": "M298-1",
+   "hours": 0.43,
+   "packets": 821,
+   "family": "NotPetya",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M288-1",
+   "hours": 0.5,
+   "packets": 664,
+   "family": "NotPetya",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M110-2",
+   "hours": 0.98,
+   "packets": 6364,
+   "family": "Htbot",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M112-1",
+   "hours": 41.73,
+   "packets": 11714,
+   "family": "Htbot",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M110-1",
+   "hours": 1.91,
+   "packets": 10638,
+   "family": "Htbot",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M373-1",
+   "hours": 73.15,
+   "packets": 1167,
+   "family": "Htbot",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M348-1",
+   "hours": 20.66,
+   "packets": 3874,
+   "family": "Htbot",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M162-1",
+   "hours": 21.47,
+   "packets": 10976,
+   "family": "Upatre",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M314-1",
+   "hours": 0.0,
+   "packets": 2,
+   "family": "Upatre",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M143-1",
+   "hours": 0.04,
+   "packets": 269,
+   "family": "Upatre",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M162-2",
+   "hours": 139.38,
+   "packets": 68446,
+   "family": "Upatre",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M129-1",
+   "hours": 0.33,
+   "packets": 367,
+   "family": "Upatre",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M169-1",
+   "hours": 5.88,
+   "packets": 6869,
+   "family": "Miuref",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M127-1",
+   "hours": 83.43,
+   "packets": 29332,
+   "family": "Miuref",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M173-1",
+   "hours": 13.89,
+   "packets": 7423,
+   "family": "Miuref",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M127-2",
+   "hours": 69.98,
+   "packets": 25896,
+   "family": "Miuref",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M409-3",
+   "hours": 73.54,
+   "packets": 20358,
+   "family": "Hancitor",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M409-1",
+   "hours": 45.97,
+   "packets": 7993,
+   "family": "Hancitor",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M409-2",
+   "hours": 40.75,
+   "packets": 7076,
+   "family": "Hancitor",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M409-4",
+   "hours": 93.79,
+   "packets": 16343,
+   "family": "Hancitor",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M149-1",
+   "hours": 0.36,
+   "packets": 37858,
+   "family": "Kelihos",
+   "threats": [
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 7.6
+  },
+  {
+   "name": "M149-2",
+   "hours": 0.35,
+   "packets": 37235,
+   "family": "Kelihos",
+   "threats": [
+    "port_scan"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M3",
+   "hours": 48.22,
+   "packets": 15507,
+   "family": "Kelihos",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks",
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 2889.8
+  },
+  {
+   "name": "M185-1",
+   "hours": 0.76,
+   "packets": 16727,
+   "family": "Rasftuby",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M188-2",
+   "hours": 0.03,
+   "packets": 1229,
+   "family": "Rasftuby",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M189-2",
+   "hours": 19.02,
+   "packets": 19526,
+   "family": "Vawtrak",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain",
+    "many_clocks"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 363.3
+  },
+  {
+   "name": "M189-1",
+   "hours": 31.93,
+   "packets": 9517,
+   "family": "Vawtrak",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M303-1",
+   "hours": 0.1,
+   "packets": 3795,
+   "family": "Sathurbot",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M301-1",
+   "hours": 0.22,
+   "packets": 6759,
+   "family": "Sathurbot",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M116-1",
+   "hours": 2.03,
+   "packets": 13538,
+   "family": "Kazy",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M116-2",
+   "hours": 5.73,
+   "packets": 15261,
+   "family": "Kazy",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M163-1",
+   "hours": 7.12,
+   "packets": 1089,
+   "family": "Kazy",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M116-4",
+   "hours": 0.27,
+   "packets": 9319,
+   "family": "Kazy",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M140-1",
+   "hours": 10.26,
+   "packets": 5907,
+   "family": "Bunitu",
+   "threats": [
+    "dns_tunnelling"
+   ],
+   "loud": [
+    "dns_tunnelling"
+   ],
+   "first_loud_min": 92.3
+  },
+  {
+   "name": "M141-1",
+   "hours": 20.14,
+   "packets": 7315,
+   "family": "Bunitu",
+   "threats": [
+    "dns_tunnelling"
+   ],
+   "loud": [
+    "dns_tunnelling"
+   ],
+   "first_loud_min": 94.9
+  },
+  {
+   "name": "M158-1",
+   "hours": 1.67,
+   "packets": 40603,
+   "family": "Tinba",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 24.1
+  },
+  {
+   "name": "M160-1",
+   "hours": 1.76,
+   "packets": 40851,
+   "family": "Tinba",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M166-1",
+   "hours": 5.57,
+   "packets": 48913,
+   "family": "Tinba",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M225-1",
+   "hours": 7.37,
+   "packets": 31269,
+   "family": "Tinba",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 15.9
+  },
+  {
+   "name": "M168-1",
+   "hours": 29.15,
+   "packets": 13949,
+   "family": "Andromeda",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M168-2",
+   "hours": 5.06,
+   "packets": 11947,
+   "family": "Andromeda",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M170-1",
+   "hours": 7.82,
+   "packets": 4878,
+   "family": "Necurs",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 461.9
+  },
+  {
+   "name": "M176-1",
+   "hours": 71.28,
+   "packets": 23788,
+   "family": "Necurs",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M179-1",
+   "hours": 0.16,
+   "packets": 34,
+   "family": "Barys",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M174-1",
+   "hours": 0.88,
+   "packets": 5452,
+   "family": "Barys",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M182-1",
+   "hours": 0.09,
+   "packets": 28,
+   "family": "Razy",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M274-1",
+   "hours": 110.14,
+   "packets": 16563,
+   "family": "Razy",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M187-1",
+   "hours": 7.22,
+   "packets": 6323,
+   "family": "LuminosityLink",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M187-2",
+   "hours": 12.18,
+   "packets": 11192,
+   "family": "LuminosityLink",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M190-1",
+   "hours": 239.27,
+   "packets": 32998,
+   "family": "Cerber",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M184-1",
+   "hours": 0.77,
+   "packets": 4709,
+   "family": "Cerber",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M190-2",
+   "hours": 7.96,
+   "packets": 47314,
+   "family": "Cerber",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M310-1",
+   "hours": 0.0,
+   "packets": 2,
+   "family": "Yakes",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M104-1",
+   "hours": 98.79,
+   "packets": 95978,
+   "family": "Yakes",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M203-1",
+   "hours": 1.93,
+   "packets": 3576,
+   "family": "Yakes",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M219-1",
+   "hours": 3.83,
+   "packets": 31113,
+   "family": "Kovter",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M219-2",
+   "hours": 3.84,
+   "packets": 33248,
+   "family": "Kovter",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks",
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 3.8
+  },
+  {
+   "name": "M226-2",
+   "hours": 5.01,
+   "packets": 26678,
+   "family": "Netsky",
+   "threats": [
+    "c2_beaconing",
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 9.5
+  },
+  {
+   "name": "M226-1",
+   "hours": 5.02,
+   "packets": 26709,
+   "family": "Netsky",
+   "threats": [
+    "c2_beaconing",
+    "port_scan"
+   ],
+   "loud": [
+    "port_scan"
+   ],
+   "first_loud_min": 25.1
+  },
+  {
+   "name": "M230-1",
+   "hours": 23.43,
+   "packets": 11863,
+   "family": "njRAT",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M230-2",
+   "hours": 7.93,
+   "packets": 25746,
+   "family": "njRAT",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M117-1",
+   "hours": 0.1,
+   "packets": 1783,
+   "family": "njRAT",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M120-1",
+   "hours": 279.56,
+   "packets": 18628,
+   "family": "njRAT",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M320-1",
+   "hours": 50.47,
+   "packets": 51,
+   "family": "CCleaner",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M320-2",
+   "hours": 0.41,
+   "packets": 1772,
+   "family": "CCleaner",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M329-1",
+   "hours": 0.13,
+   "packets": 13,
+   "family": "Coinminer",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M367-1",
+   "hours": 77.69,
+   "packets": 18677,
+   "family": "Coinminer",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M338-1",
+   "hours": 37.81,
+   "packets": 4754,
+   "family": "Coinminer",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M351-1",
+   "hours": 4.55,
+   "packets": 13754,
+   "family": "Coinminer",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M347-1",
+   "hours": 25.77,
+   "packets": 3682,
+   "family": "Coinminer",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M353-1",
+   "hours": 0.56,
+   "packets": 53234,
+   "family": "Simda",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M355-1",
+   "hours": 0.53,
+   "packets": 28144,
+   "family": "Simda",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M135-1",
+   "hours": 0.0,
+   "packets": 10377,
+   "family": "STLRat",
+   "threats": [
+    "syn_flood"
+   ],
+   "loud": [
+    "syn_flood"
+   ],
+   "first_loud_min": 0.2
+  },
+  {
+   "name": "M137-1",
+   "hours": 0.5,
+   "packets": 4297,
+   "family": "Bab0",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M138-1",
+   "hours": 1.26,
+   "packets": 21931,
+   "family": "Flu",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M142-1",
+   "hours": 1.74,
+   "packets": 40702,
+   "family": "Shifu",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain",
+    "encrypted_c2",
+    "many_clocks"
+   ],
+   "loud": [
+    "dga_domain",
+    "encrypted_c2"
+   ],
+   "first_loud_min": 88.5
+  },
+  {
+   "name": "M146-1",
+   "hours": 382.99,
+   "packets": 27614,
+   "family": "AridViper",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M147-1",
+   "hours": 640.08,
+   "packets": 14729,
+   "family": "Avzhan",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M148-1",
+   "hours": 131.95,
+   "packets": 66755,
+   "family": "Zusy",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M151-1",
+   "hours": 413.72,
+   "packets": 9197,
+   "family": "Gh0st",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M156-1",
+   "hours": 99.8,
+   "packets": 43039,
+   "family": "Regin",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M157-1",
+   "hours": 19.58,
+   "packets": 41926,
+   "family": "LinuxBot",
+   "threats": [
+    "c2_beaconing",
+    "udp_flood"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M167-1",
+   "hours": 13.61,
+   "packets": 13399,
+   "family": "Storm",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M183-1",
+   "hours": 0.16,
+   "packets": 634,
+   "family": "Locky",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 5.0
+  },
+  {
+   "name": "M214-1",
+   "hours": 13.53,
+   "packets": 37631,
+   "family": "Locky",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M221-2",
+   "hours": 6.27,
+   "packets": 23955,
+   "family": "Locky",
+   "threats": [
+    "c2_beaconing",
+    "dga_domain",
+    "many_clocks"
+   ],
+   "loud": [
+    "dga_domain"
+   ],
+   "first_loud_min": 358.5
+  },
+  {
+   "name": "M198-1",
+   "hours": 4.13,
+   "packets": 2973,
+   "family": "Allaple",
+   "threats": [
+    "dns_tunnelling"
+   ],
+   "loud": [
+    "dns_tunnelling"
+   ],
+   "first_loud_min": 4.2
+  },
+  {
+   "name": "M231-1",
+   "hours": 26.0,
+   "packets": 3801,
+   "family": "Corebot",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M313-1",
+   "hours": 0.18,
+   "packets": 4097,
+   "family": "Ursnif",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M31",
+   "hours": 2.95,
+   "packets": 57959,
+   "family": "Ursnif",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M343-1",
+   "hours": 8.1,
+   "packets": 3829,
+   "family": "Ramnit",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M345-1",
+   "hours": 4.24,
+   "packets": 2721,
+   "family": "Cobalt",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M115-1",
+   "hours": 35.36,
+   "packets": 25584,
+   "family": "VolatileCedar",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M4",
+   "hours": 33.82,
+   "packets": 8156,
+   "family": "Pushdo",
+   "threats": [
+    "c2_beaconing",
+    "many_clocks"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M402-1",
+   "hours": 24.39,
+   "packets": 31597,
+   "family": "Formbook",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M407-1",
+   "hours": 16.55,
+   "packets": 11397,
+   "family": "Flubot",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M69",
+   "hours": 13.39,
+   "packets": 6160,
+   "family": "Caphaw",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M90",
+   "hours": 8.26,
+   "packets": 93663,
+   "family": "Conficker",
+   "threats": [
+    "c2_beaconing",
+    "port_scan"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M91",
+   "hours": 0.14,
+   "packets": 8886,
+   "family": "Conficker",
+   "threats": [
+    "dga_domain"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M92",
+   "hours": 8.69,
+   "packets": 91715,
+   "family": "Rbot",
+   "threats": [
+    "c2_beaconing",
+    "port_scan"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M224-1",
+   "hours": 12.94,
+   "packets": 669,
+   "family": "Gootkit",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M318-1",
+   "hours": 15.84,
+   "packets": 13337,
+   "family": "MagicHound",
+   "threats": [
+    "c2_beaconing"
+   ],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M280-1",
+   "hours": 0.27,
+   "packets": 4312,
+   "family": "Pony",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M350-1",
+   "hours": 16.72,
+   "packets": 4368,
+   "family": "Mansabo",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M262-1",
+   "hours": 42.08,
+   "packets": 56,
+   "family": "Sennoma",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "M282-1",
+   "hours": 0.13,
+   "packets": 359,
+   "family": "Strictor",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-12",
+   "hours": 0.0,
+   "packets": 5681,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-13",
+   "hours": 0.04,
+   "packets": 418,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-14",
+   "hours": 0.04,
+   "packets": 2978,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-18",
+   "hours": 21.73,
+   "packets": 4845,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-20",
+   "hours": 0.21,
+   "packets": 5487,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-23",
+   "hours": 0.12,
+   "packets": 2777,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-24",
+   "hours": 0.18,
+   "packets": 5106,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-25",
+   "hours": 0.02,
+   "packets": 1979,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-26",
+   "hours": 0.48,
+   "packets": 4145,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-27",
+   "hours": 0.02,
+   "packets": 1962,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-28",
+   "hours": 0.08,
+   "packets": 8802,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-29",
+   "hours": 0.05,
+   "packets": 4262,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-30",
+   "hours": 0.07,
+   "packets": 9394,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-31",
+   "hours": 0.07,
+   "packets": 4204,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-32",
+   "hours": 0.06,
+   "packets": 5413,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-33",
+   "hours": 0.06,
+   "packets": 5014,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-4-only-DNS",
+   "hours": 1.91,
+   "packets": 3029,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-7",
+   "hours": 0.01,
+   "packets": 5041,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-8-1",
+   "hours": 0.25,
+   "packets": 390,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-8-2",
+   "hours": 0.07,
+   "packets": 457,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  },
+  {
+   "name": "CTU-Normal-9",
+   "hours": 0.06,
+   "packets": 257,
+   "family": "normal",
+   "threats": [],
+   "loud": [],
+   "first_loud_min": null
+  }
+ ]
+}
