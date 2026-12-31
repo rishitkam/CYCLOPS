@@ -137,6 +137,7 @@ def _packets(buf: bytes, frames: Frames) -> Dict[str, np.ndarray]:
         "size": np.maximum(0, total - ihl - np.where(later, 0, off)),
         "flags": np.where(tcp & ~later, b[l4 + 13], 0).astype(np.int64),
         "ack": np.where(tcp, _u32(b, l4 + 8), 0),
+        "seq": np.where(tcp & ~later, _u32(b, l4 + 4), 0),
     }
     return _join_fragments(p, _u16(b, ip + 4), frag, later) if later.any() else p
 
@@ -223,7 +224,7 @@ def flows_from_packets(p: Dict[str, np.ndarray]) -> HalfFlows:
         "rst": total(flags & FLAG_RST > 0), "ack": n_ack, "ghost": ghost, "rtt": rtt}.items()})
 
 
-def read_windows(path: str, window_s: float = 300.0) -> Iterator[Tuple[float, HalfFlows, int]]:
+def read_windows(path: str, window_s: float = 300.0, build=flows_from_packets) -> Iterator[Tuple[float, HalfFlows, int]]:
     """Yield (window start, half-flows, packets) for each tumbling window."""
     with _open(path) as f:
         head = f.read(24)
@@ -252,7 +253,7 @@ def read_windows(path: str, window_s: float = 300.0) -> Iterator[Tuple[float, Ha
                 allp = {k: np.concatenate([h[k] for h in held]) for k in held[0]}
                 now = allp["ts"] < t0 + window_s
                 if now.any():
-                    yield t0, flows_from_packets({k: v[now] for k, v in allp.items()}), int(now.sum())
+                    yield t0, build({k: v[now] for k, v in allp.items()}), int(now.sum())
                 held = [] if now.all() else [{k: v[~now] for k, v in allp.items()}]
                 t0 += window_s
             if not block:

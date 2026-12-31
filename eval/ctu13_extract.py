@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from halfsight.fastpath import read_windows
+from halfsight.fastpath import flows_from_packets, read_windows
 from halfsight.hostfeatures import GHOST, PLAIN, TRUTH, host_features, matrix
 from halfsight.records import HalfFlows
 
@@ -40,6 +40,7 @@ NORMAL = {s: [_ip(f"147.32.84.{x}") for x in (170, 134, 164)] for s in FAMILY}
 ERR_BINS = np.r_[0, np.logspace(-6, 1, 141), np.inf]
 SIZES = {"any": 1, "1kB+": 1_000, "10kB+": 10_000, "100kB+": 100_000}
 RTT_BINS = np.r_[0, np.logspace(-6, 1, 141), np.inf]
+REBUILT = [1, 1e3, 1e4, 1e5, 1e6, np.inf]               # what the ranges are sorted by: all we know live
 
 
 def is_home(ip: np.ndarray) -> np.ndarray:
@@ -66,11 +67,43 @@ def match_reverse(h: HalfFlows) -> np.ndarray:
     return np.where(a[hit] == b, hit, -1)
 
 
+def with_holes(p: dict) -> HalfFlows:
+    """Half-flows, plus how many distinct bytes were recorded and how many are missing between them."""
+    h = flows_from_packets(p)
+    n = len(p["ts"])
+    if not n:
+        return HalfFlows(h.cols | {"held": np.empty(0), "hole": np.empty(0)})
+    hosts, rest = (p["src"] << 32) | p["dst"], (p["proto"] << 32) | (p["sport"] << 16) | p["dport"]
+    order = np.lexsort((np.arange(n), rest, hosts))
+    k1, k2 = hosts[order], rest[order]
+    start = np.flatnonzero(np.r_[True, (k1[1:] != k1[:-1]) | (k2[1:] != k2[:-1])])
+    owner = np.repeat(np.arange(len(start)), np.diff(np.r_[start, n]))
+    seq, size = p["seq"][order], p["size"][order]
+    data = np.flatnonzero((size > 0) & (p["proto"][order] == 6))
+    held, hole = np.zeros(len(start)), np.zeros(len(start))
+    if len(data):
+        o, s, z = owner[data], seq[data], size[data]
+        first = np.flatnonzero(np.r_[True, o[1:] != o[:-1]])
+        base = np.repeat(s[first], np.diff(np.r_[first, len(o)]))
+        rel = (s - base + 0x80000000 & 0xFFFFFFFF) - 0x80000000
+        by = np.lexsort((rel, o))
+        o, rel, end = o[by], rel[by], (rel + z)[by]
+        # running furthest byte per flow: lift every flow above the last one, then accumulate
+        lift = o.astype(np.float64) * 2.0 ** 33
+        far = np.maximum.accumulate(end + lift) - lift
+        first = np.r_[True, o[1:] != o[:-1]]
+        before = np.where(first, rel, np.r_[0, far[:-1]])
+        held += np.bincount(o, np.maximum(0, end - np.maximum(rel, before)), len(start))
+        hole += np.bincount(o, np.where(first, 0, np.maximum(0, rel - before)), len(start))
+    return HalfFlows(h.cols | {"held": held, "hole": hole})
+
+
 class Grade:
     """Error histograms: rebuilt vs real, over millions of connections."""
 
     def __init__(self):
         self.err = {k: np.zeros(len(ERR_BINS) - 1, np.int64) for k in SIZES}
+        self.miss = np.zeros((len(REBUILT) - 1, 2, len(ERR_BINS) - 1), np.int64)   # size, real is less/more, by how much
         self.rtt = np.zeros(len(RTT_BINS) - 1, np.int64)
         self.sums = np.zeros(6)  # tcp halves, measurable, real, rebuilt, timed, timed within 10%/5ms
 
@@ -79,6 +112,12 @@ class Grade:
         real, ghost = h.bytes[rev[two]].astype(float), h.ghost[two]
         ok = np.isfinite(ghost)
         self.sums[:4] += len(two), ok.sum(), real[ok].sum(), ghost[ok].sum()
+        whole = ok & (h.hole[rev[two]] == 0)            # recordings that lost packets cannot grade us
+        for k in range(len(REBUILT) - 1):
+            mine = whole & (ghost >= REBUILT[k]) & (ghost < REBUILT[k + 1])
+            off = (real[mine] - ghost[mine]) / ghost[mine]
+            self.miss[k, 0] += np.histogram(-off[off < 0], ERR_BINS)[0]
+            self.miss[k, 1] += np.histogram(off[off >= 0], ERR_BINS)[0]
         ok &= real > 0
         rel = np.abs(ghost[ok] - real[ok]) / real[ok]
         for name, least in SIZES.items():
@@ -98,7 +137,7 @@ def extract(s: int, path: str) -> dict:
     out = {"out": [], "in": []}
     packets = flows = windows = 0
     first = last = None
-    for t0, h, n in read_windows(path, WINDOW_S):
+    for t0, h, n in read_windows(path, WINDOW_S, with_holes):
         packets, flows, windows = packets + n, flows + len(h), windows + 1
         first, last = t0 if first is None else first, t0 + WINDOW_S
         rev = match_reverse(h)
@@ -112,7 +151,7 @@ def extract(s: int, path: str) -> dict:
                 names = PLAIN + GHOST + (TRUTH if truth else [])
                 out[view].append((np.full(len(ids), t0), ids, matrix(f, names).astype(np.float32)))
     save = {"scenario": s, "names": PLAIN + GHOST + TRUTH, "err": np.stack(list(grade.err.values())),
-            "rtt": grade.rtt, "sums": grade.sums}
+            "miss": grade.miss, "rtt": grade.rtt, "sums": grade.sums}
     for view, parts in out.items():
         t, ids, x = (np.concatenate(c) for c in zip(*parts))
         save |= {f"{view}_t": t, f"{view}_host": ids, f"{view}_x": x,
