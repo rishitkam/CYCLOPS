@@ -19,6 +19,7 @@ pcaps/real/*
 # datasets are re-downloadable: keep the scripts, not gigabytes
 datasets/*
 !datasets/*.sh
+!datasets/*.py
 !datasets/*.md
 
 # runtime state: databases, ledgers and signing keys never go in git
