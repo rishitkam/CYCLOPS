@@ -188,10 +188,18 @@ class CyclopsService:
         return records
 
     def _keep_flows(self, flows: list[Any]) -> None:
-        biggest = heapq.nlargest(MAX_FLOWS_SHOWN, flows, key=lambda f: f.bytes)
-        records = [self._flow_record(f) for f in biggest]
+        records: dict[str, dict[str, Any]] = {}
+        for f in heapq.nlargest(MAX_FLOWS_SHOWN, flows, key=lambda f: f.bytes):
+            new = self._flow_record(f)
+            old = records.setdefault(new["id"], new)
+            if old is not new:              # one connection seen in several windows
+                old["packets"] += new["packets"]
+                old["bytes"] += new["bytes"]
+                old["start_ts"] = min(old["start_ts"], new["start_ts"])
+                old["end_ts"] = max(old["end_ts"], new["end_ts"])
+                old["duration_s"] = round(old["end_ts"] - old["start_ts"], 3)
         with self._lock:
-            self._flows = records
+            self._flows = list(records.values())
 
     def analyze_file(self, path: str, source: str | None = None,
                      job_id: str | None = None) -> dict[str, Any]:

@@ -126,19 +126,21 @@ def test_proof_can_be_checked_with_nothing_but_sha256(state):
         assert h(headers[-1]["text"].encode()) == c.get("/api/status").json()["ledger"]["head"]
 
 
-def test_console_treats_captured_text_as_hostile(state):
-    """Domains in a capture are attacker-written. Every value the console interpolates
-    must go through esc(), and the browser must refuse inline script anyway."""
+def test_console_never_builds_markup_from_strings(state):
+    """Domains in a capture are attacker-written. The console only ever sets text, and
+    the browser must refuse inline script anyway."""
     import re
     from pathlib import Path
-    js = (Path(__file__).resolve().parents[1] / "frontend" / "app.js").read_text()
-    fields = re.findall(r"\$\{([^}]*\b[a-z]\.[a-z_]+[^}]*)\}", js)
-    assert fields and all(f.startswith(("esc(", "sevClass(")) for f in fields), fields
+    front = Path(__file__).resolve().parents[1] / "frontend"
+    code = "\n".join(p.read_text() for p in front.glob("*.js"))
+    assert "document.createElement(tag)" in code
+    assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|eval\(|Function\(", code)
     app = boot()
     with TestClient(app.app) as c:
-        page = c.get("/")
-        assert "script-src 'self'" in page.headers["content-security-policy"]
-        assert "<script>" not in page.text and "<style>" not in page.text and "style=" not in page.text
+        for page in ("/", "/proof.html"):
+            r = c.get(page)
+            assert "script-src 'self'" in r.headers["content-security-policy"]
+            assert "<script>" not in r.text and "<style" not in r.text and "style=" not in r.text
 
 
 def test_alerts_pile_up_across_uploads_and_restarts(state):
@@ -246,3 +248,15 @@ def test_samples_cannot_be_used_to_read_other_files(state):
             assert c.post("/api/eye", data={"sample": name}).status_code == 404
         assert c.post("/api/samples/..%2F..%2FREADME.md/analyze").status_code in (404, 405)
         assert c.get("/api/eye/unknown/truth").status_code == 404
+
+
+def test_a_connection_longer_than_one_window_is_one_flow(state):
+    """Found with a real dnscat2 capture: the second window's copy failed the whole job."""
+    from halfsight.types import Packet
+    path = state / "long.pcap"
+    write_pcap(str(path), [Packet(1000.0 + 10 * i, "10.0.0.5", "192.0.2.9", 5000, 5001, "UDP", 100) for i in range(500)])
+    app = boot()
+    with TestClient(app.app) as c:
+        upload(c, path)
+        flows = c.get("/api/flows").json()["items"]
+        assert [(f["packets"], f["bytes"]) for f in flows] == [(500, 50_000)]
