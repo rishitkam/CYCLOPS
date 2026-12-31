@@ -37,6 +37,7 @@ from halfsight.triage import _log_odds
 ROOT = Path(__file__).resolve().parents[1]
 DEV = [5, 7, 10, 11, 12]        # the recipe was chosen on these. Every other scenario was scored once
 RECIPE = "extra trees"
+DEMO = 6                        # the shipped model never sees this day or its malware (datasets/make_campus_sample.py)
 FALSE_RATE = 0.002              # background host-windows we accept alerting on
 TIERS = {"plain": PLAIN, "plain+rebuilt": PLAIN + GHOST, "plain+real": PLAIN + TRUTH}
 
@@ -216,9 +217,9 @@ def places(d: dict, r: dict) -> dict:
 
 
 def ship(d: dict) -> None:
-    """Fit on everything and write the model the sensor loads."""
+    """Fit on everything but the demo day and write the model the sensor loads."""
     cols = [d["names"].index(n) for n in PLAIN + GHOST]
-    rows = np.flatnonzero(d["enough"])
+    rows = np.flatnonzero(d["enough"] & (d["s"] != DEMO) & (d["fam"] != FAMILY[DEMO]))
     f = Forest.from_sklearn(fit(d, rows, cols, RECIPE), PLAIN + GHOST)
     # how healthy campus machines score when the model has not met them
     r = judge(d, "plain+rebuilt", RECIPE)
