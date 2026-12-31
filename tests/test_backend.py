@@ -261,3 +261,17 @@ def test_a_connection_longer_than_one_window_is_one_flow(state):
         upload(c, path)
         flows = c.get("/api/flows").json()["items"]
         assert [(f["packets"], f["bytes"]) for f in flows] == [(500, 50_000)]
+
+
+def test_the_ranking_reaches_the_console_and_raises_nothing(state):
+    from halfsight.types import FLAG_SYN, Packet
+    packets = [Packet(1000.0 + i / 2 + h / 100, f"10.0.0.{h}", f"198.51.100.{(i * h) % 200 + 1}", 2000 + i, 25 if h == 9 else 443,
+                      "TCP", 0, tcp_flags=FLAG_SYN) for i in range(40) for h in range(1, 10)]
+    write_pcap(str(state / "lan.pcap"), sorted(packets, key=lambda p: p.ts))
+    app = boot()
+    with TestClient(app.app) as c:
+        assert c.get("/api/status").json()["triage"]["judged"] == 0
+        upload(c, state / "lan.pcap")
+        t = c.get("/api/status").json()["triage"]
+    assert t["judged"] == 9 and [m["place"] for m in t["machines"]] == list(range(1, 10))
+    assert not any(a["detector"] == "triage" for a in app.service.snapshot()["alerts"])

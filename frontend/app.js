@@ -48,11 +48,25 @@ async function refresh() {
   $("quiet-box").hidden = !quiet.length;
   $("quiet-count").textContent = `${quiet.length} quieter ${quiet.length === 1 ? "note" : "notes"}`;
   fill($("quiet"), quiet.map(row));
+  ranking(s.triage);
   fill($("coverage"), s.coverage.map(question));
   fill($("detectors"), s.detectors.map(d => h("li", {},
     h("div", { class: "pair" }, h("span", {}, d.name), h("span", {}, d.windows_checked ? `${num(d.alerts)} raised` : "has not run")),
     h("div", { class: "why" }, d.looks_for))));
   setLink();
+}
+
+// A ranking and not an alarm: it only says in which order to open the machines.
+function ranking(t) {
+  $("first-box").hidden = t.judged < 3;
+  if (t.judged < 3) return;
+  $("first-note").textContent = `Our ${num(t.judged)} machines with enough traffic to judge, by how infected they act. An order to work through, not an accusation: somebody is always first.`;
+  fill($("first"), h("table", {},
+    h("thead", {}, h("tr", {}, ["Machine", "What stands out", "Odder than"].map((c, i) => h("th", { scope: "col", class: i === 2 && "n" }, c)))),
+    h("tbody", {}, t.machines.slice(0, 5).map(m => h("tr", {},
+      h("th", { scope: "row", class: "mono" }, `${m.place}. ${m.host}`),
+      h("td", { "data-label": "What stands out" }, m.why.join(", ") || "nothing in particular"),
+      h("td", { class: "n", "data-label": "Odder than" }, m.odder_than == null ? "n/a" : `${pct(m.odder_than)} of a real campus`))))));
 }
 
 function setLink(kind, text) {

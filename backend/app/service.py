@@ -18,6 +18,7 @@ sys.path.insert(0, str(ENGINE_ROOT))
 
 from halfsight.analyzer import Analyzer  # noqa: E402
 from halfsight.coverage import Coverage  # noqa: E402
+from halfsight.triage import Triage  # noqa: E402
 from halfsight.home import HomeNet  # noqa: E402
 from halfsight.pcap import read_pcap  # noqa: E402
 from halfsight.pipeline import MODEL_ID, MODEL_VERSION, Pipeline  # noqa: E402
@@ -64,6 +65,7 @@ class CyclopsService:
                              "packets_per_second": 0.0,
                              "flows_per_second": 0.0, "last_job_id": None}
         self._coverage: list[dict[str, Any]] = Coverage().report()
+        self._triage = Triage()                 # our machines, most infected-looking first
         self._windows = 0                       # checked since this process started
         self._live: dict[str, Any] | None = None
         self._live_thread: threading.Thread | None = None
@@ -213,7 +215,7 @@ class CyclopsService:
             total += len(flows)
             biggest = heapq.nlargest(MAX_FLOWS_SHOWN, biggest + flows, key=lambda f: f.bytes)
 
-        an = Analyzer(Pipeline(sensor_id=SENSOR_ID), window_s=FILE_WINDOW_S, on_window=window,
+        an = Analyzer(Pipeline(sensor_id=SENSOR_ID), window_s=FILE_WINDOW_S, on_window=window, triage=Triage(),
                       on_alerts=lambda alerts, now: found.extend(alerts))
         size, told = max(1, os.path.getsize(path)), 0.0
         for packet in read_pcap(path, backend="auto"):
@@ -232,6 +234,7 @@ class CyclopsService:
             self._storage.replace_records("flows", self._flows, "id")
             self._windows += an.windows
             self._coverage = coverage.report()
+            self._triage = an.triage
             self._stats = {"packets": an.packets, "records": an.records, "flows": total,
                            "span_s": round(an.clock - (an.first_ts or 0.0), 2), "source": capture}
             self._performance = {"processing_seconds": round(elapsed, 4),
@@ -260,10 +263,11 @@ class CyclopsService:
                 self._stats.update(flows=self._stats["flows"] + len(flows))
 
         an = Analyzer(Pipeline(sensor_id=SENSOR_ID), window_s=window_s, peek_s=peek_s, repeat_s=repeat_s,
-                      on_window=window,
+                      on_window=window, triage=Triage(),
                       on_alerts=lambda alerts, now: self._publish(alerts, now, source.name))
         with self._lock:
             self._stats = {"packets": 0, "records": 0, "flows": 0, "span_s": 0.0, "source": source.name}
+            self._triage = an.triage
             self._live = {"source": source.name, "running": True, "error": None,
                           "started_at": time.time(), "analyzer": an}
 
@@ -359,7 +363,7 @@ class CyclopsService:
                 "sensor_id": state["ledger"]["sensor_id"],
                 "updated_at": state["updated_at"], "stats": stats,
                 "performance": state["performance"], "jobs": self.job_counts(),
-                "home": [str(n) for n in HomeNet().configured],
+                "home": [str(n) for n in HomeNet().configured], "triage": self._triage.report(),
                 "live": live, "coverage": state["coverage"], "detectors": self._detectors(),
                 "metrics": {"packets_processed": stats["packets"],
                             "flows_created": stats["flows"],
