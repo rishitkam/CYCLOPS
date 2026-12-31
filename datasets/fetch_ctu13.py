@@ -44,6 +44,8 @@ def _open(url: str, start: int | None = None, end: int | None = None, method: st
 
 def _chunk(url: str, part: Path, start: int, end: int) -> int:
     want = end - start + 1
+    if not part.parent.is_dir():
+        return want                 # another run already finished this one
     if part.exists() and part.stat().st_size == want:
         return want
     for attempt in range(12):
@@ -93,6 +95,8 @@ def main() -> int:
         for (s, size, _url, final, parts, chunks), futures in waiting:
             for f in futures:
                 f.result()
+            if final.exists():
+                continue
             tmp = final.with_suffix(".joining")
             with open(tmp, "wb") as out:
                 for part, _, _ in chunks:
