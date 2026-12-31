@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cyclops-ndr"
+version = "0.5.0"
+description = "Passive threat detection for links where only one direction is visible"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "cryptography>=42"]
+
+[project.optional-dependencies]
+console = ["fastapi", "uvicorn", "websockets", "python-multipart", "sqlalchemy"]
+
+[project.scripts]
+cyclops = "halfsight.cli:main"
+
+[tool.setuptools]
+packages = ["halfsight", "halfsight.detectors", "halfsight.evidence", "backend", "backend.app"]
+
+[tool.setuptools.package-data]
+halfsight = ["**/*.json", "**/*.npz"]
