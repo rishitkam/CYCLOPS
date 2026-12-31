@@ -51,6 +51,26 @@ def test_a_connection_cut_by_windows_is_not_a_beacon():
     assert out == []
 
 
+def test_a_heartbeat_inside_one_open_connection_is_found():
+    """Gh0st RAT dials once and keeps the line for weeks. No new calls, nothing to count."""
+    out, an = collect(window_s=300.0)
+    for i in range(120):
+        an.add_packet(Packet(1000.0 + 60 * i, "10.0.0.5", "198.51.100.9", 4000, 23667, "TCP", 22,
+                             tcp_flags=FLAG_ACK | FLAG_PSH, tcp_ack=1000 + 22 * i, tcp_seq=1 + 22 * i))
+    assert [x[0] for x in out] == ["c2_beaconing"]
+    alert = out[0][2]
+    assert "kept one line open to 198.51.100.9:23667" in alert.title and alert.evidence["line_open_hours"] >= 0.5
+
+
+def test_talking_to_everyone_is_not_calling_someone():
+    out, an = collect(window_s=300.0)
+    for i in range(60):
+        for who, port in (("239.255.255.250", 1900), ("255.255.255.255", 17500), ("192.168.1.255", 137)):
+            an.add_packet(Packet(1000.0 + 60 * i, "192.168.1.5", who, 5000 + i, port, "UDP", 120))
+    an.finish()
+    assert out == []
+
+
 def test_slow_beacon_is_found_while_still_running():
     out, an = collect(window_s=300.0)
     for i in range(20):

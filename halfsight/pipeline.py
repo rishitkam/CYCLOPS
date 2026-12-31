@@ -28,6 +28,10 @@ MODEL_VERSION = "0.4.0"
 # prior; here it is a cheap, honest allowlist.
 BENIGN_PERIODIC_PORTS = frozenset((53, 123, 323))
 
+# Mail, chat, remote desktop, push and MQTT: holding a line open is what these are for.
+KEEP_A_LINE = frozenset((22, 143, 993, 1863, 1883, 3389, 5050, 5190, 5222, 5223, 5228, 5269, 5938, 8883, 12350))
+WEB_PORTS = frozenset((80, 443, 8080, 8443))
+POPULAR = 3                 # this many of our machines on a clock with one server: it is a service
 MAX_CLOCKS = 4              # periodic servers per machine before we stop listing them singly
 MAX_EVIDENCE_HASHES = 256   # packet hashes sealed per alert
 
@@ -95,6 +99,7 @@ class Pipeline:
                                                   home=self.home)
         self.ledger = ledger or EvidenceLedger(sensor_id)
         self._clocks: Dict[str, set] = {}       # caller -> servers it contacts on a clock
+        self._callers: Dict[str, set] = {}      # server -> our machines that call it on a clock
         self.wanted: Optional[Callable[[Alert], bool]] = None   # veto for repeats
 
     # ---- helpers -----------------------------------------------------------
@@ -148,11 +153,12 @@ class Pipeline:
         return sum(self.hf.infer_role(f) == "server" for f in flows) > len(flows) / 2
 
     def beacon_alert(self, src: str, dst: str, flows: List[UniFlow], events: List[float],
-                     sizes: List[int], now: float) -> Optional[Alert]:
+                     sizes: List[int], now: float, line: bool = False) -> Optional[Alert]:
         """Run SPECTER on one src->dst channel; seal and return an alert if it beacons.
 
         Shared by the per-window pass and the cross-window pass in streaming ingest,
         so both apply the same allowlist and both leave evidence in the ledger.
+        `line`: the events are bursts of data inside one long connection, not new calls.
         """
         periodic_ok = sum(1 for f in flows if f.dst_port in BENIGN_PERIODIC_PORTS
                           or f.src_port in BENIGN_PERIODIC_PORTS)
@@ -166,15 +172,39 @@ class Pipeline:
         if not br.is_beacon:
             return None
         conf, points = self._beacon_confidence(br.confidence, flows, answering)
+        if len(points) == 1:                        # nothing but timing
+            port = flows[0].src_port if answering else flows[0].dst_port
+            if line and (port in KEEP_A_LINE or port in WEB_PORTS):
+                return None
+            if self._is_popular(caller, server):
+                return None
         ev = {**br.evidence, "period_s": br.period_s, "jitter_pct": br.jitter_pct,
               "timing_score": br.confidence,
               "seen_from": "server side" if answering else "client side"}
         if self._too_many_clocks(caller, server) and len(points) == 1:
             return self._folded(caller, flows, ev, now)
-        a = Alert(now, "beaconing", "c2_beaconing", severity_for(conf), conf, f"{caller}->{server}",
-                  f"C2 beacon {caller} -> {server} every ~{br.period_s}s (jitter {br.jitter_pct}%)",
+        title = f"C2 beacon {caller} -> {server} every ~{br.period_s}s (jitter {br.jitter_pct}%)"
+        if line:
+            f = flows[0]
+            hours = (f.last_ts - f.start_ts) / 3600
+            port = f.src_port if answering else f.dst_port
+            ev["line_open_hours"] = round(hours, 2)
+            title = f"{caller} has kept one line open to {server}:{port} for {hours:.1f} h and taps it every ~{br.period_s}s"
+        a = Alert(now, "beaconing", "c2_beaconing", severity_for(conf), conf, f"{caller}->{server}", title,
                   evidence=ev, contributions=points)
         return self._emit(a, flows[0], ev, now, flows)
+
+    def _is_popular(self, caller: str, server: str) -> bool:
+        """Do several of our machines call this server on a clock? Needs a known home network."""
+        if not self.home.configured:
+            return False
+        callers = self._callers.pop(server, None) or set()
+        if len(self._callers) >= 50_000:
+            self._callers.pop(next(iter(self._callers)))
+        self._callers[server] = callers
+        if len(callers) < POPULAR:
+            callers.add(caller)
+        return len(callers) >= POPULAR
 
     def _too_many_clocks(self, caller: str, server: str) -> bool:
         """An implant calls one or a few servers. A machine with clocks to many is a chat

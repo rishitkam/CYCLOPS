@@ -9,6 +9,8 @@ so it can run for months:
     same growing data again and again would find a "pattern" by luck sooner or later.
   * Beacons slower than a window are caught by a short memory per src->dst channel, looked
     at only each time its number of events doubles, for the same reason.
+  * Some implants dial once and keep the line open for days. Those connections get the same
+    memory, with every burst of data on the line as one event.
 """
 from __future__ import annotations
 
@@ -19,6 +21,8 @@ from .pipeline import BENIGN_PERIODIC_PORTS, FlowTable, Pipeline
 from .types import Alert, Packet, UniFlow
 
 MAX_SERIES = 256            # events remembered per channel
+TAP_GAP_S = 5.0             # silence that separates two bursts on an open connection
+OPEN_LINE_S = 1800.0        # a connection this old is judged by what happens inside it
 _RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
 
@@ -29,6 +33,22 @@ class _Channel:
         self.flow = UniFlow(f.src_ip, f.dst_ip, f.src_port, f.dst_port, f.proto, start_ts=f.start_ts)
         self.events = 0
         self.next_look = first_look
+
+
+def _taps(f: UniFlow, last: float) -> List[Tuple[float, int]]:
+    """When something was said on this connection: bursts of data with silence in between.
+    `last`: when we last heard it, so a steady stream is not cut into one burst per window.
+
+    Flow records only say when they were exported, which is a clock of its own."""
+    if f.proto != "TCP" or f.from_record or not 0 < f.data_packets <= 2000:
+        return []
+    out = []
+    for ts, size in zip(f.arrival_ts, f.payload_sizes):
+        if size:
+            if ts - last >= TAP_GAP_S:
+                out.append((ts, size))
+            last = ts
+    return out[-MAX_SERIES:]
 
 
 class ChannelMemory:
@@ -45,8 +65,10 @@ class ChannelMemory:
         self.trial: Dict[Tuple[str, str], _Channel] = {}
         self.kept: Dict[Tuple[str, str], _Channel] = {}
 
-    def add(self, f: UniFlow) -> _Channel:
-        key = (f.src_ip, f.dst_ip)
+    def add(self, f: UniFlow, key: Optional[Tuple] = None,
+            events: Optional[List[Tuple[float, int]]] = None) -> _Channel:
+        key = key or (f.src_ip, f.dst_ip)
+        events = events or [(f.start_ts, f.bytes)]
         c = self.kept.pop(key, None) or self.trial.pop(key, None)
         known = c is not None
         if c is None:
@@ -63,13 +85,15 @@ class ChannelMemory:
         s.synack += f.synack
         s.ack += f.ack
         s.hello = s.hello or f.hello
-        c.events += 1
-        for series, value in ((s.arrival_ts, f.start_ts), (s.payload_sizes, f.bytes)):
-            series.append(value)
-            if len(series) > MAX_SERIES:
-                del series[:-MAX_SERIES]
+        c.events += len(events)
+        s.arrival_ts = (s.arrival_ts + [t for t, _ in events])[-MAX_SERIES:]
+        s.payload_sizes = (s.payload_sizes + [b for _, b in events])[-MAX_SERIES:]
         s.pkt_digests = (s.pkt_digests + f.pkt_digests[:1])[-MAX_SERIES:]
         return c
+
+    def last_heard(self, key: Tuple) -> float:
+        c = self.kept.get(key) or self.trial.get(key)
+        return c.flow.last_ts if c else float("-inf")
 
     def __iter__(self):
         yield from self.kept.items()
@@ -91,6 +115,7 @@ class Analyzer:
         self.on_alerts, self.on_window = on_alerts, on_window
         self.table = FlowTable()
         self.channels = ChannelMemory(max_channels, self.pipe.beacon.min_events)
+        self.lines = ChannelMemory(max(2, max_channels // 10), 2 * self.pipe.beacon.min_events)
         self.packets = self.records = self.windows = self.cut_short = 0
         self.first_ts: Optional[float] = None
         self.clock = 0.0                        # newest timestamp seen
@@ -136,6 +161,7 @@ class Analyzer:
         now = self.clock + 1.0
         self._close(now)
         found = [self._look(c, now) for _, c in list(self.channels)]
+        found += [self._look(c, now, line=True) for _, c in list(self.lines)]
         self._deliver([a for a in found if a], now)
 
     # ---- internals -----------------------------------------------------------
@@ -153,10 +179,16 @@ class Analyzer:
             return
         self.windows += 1
         alerts = self.pipe.run_window(flows, now=now, window_s=self.window_s)
-        ready = []
+        ready, ready_lines = [], []
         for f in flows:
             if f.dst_port in BENIGN_PERIODIC_PORTS:
                 continue
+            line = (f.src_ip, f.dst_ip, f.src_port, f.dst_port)
+            taps = _taps(f, self.lines.last_heard(line))
+            if taps:
+                c = self.lines.add(f, line, taps)
+                if c.events >= c.next_look:
+                    ready_lines.append(c)
             key = (f.src_ip, f.dst_ip, f.src_port, f.dst_port, f.proto)
             if key in self._previous and not f.syn:
                 continue        # the same connection cut by the window edge, not a new call
@@ -164,17 +196,20 @@ class Analyzer:
             if c.events >= c.next_look:
                 ready.append(c)
         self._previous = {(f.src_ip, f.dst_ip, f.src_port, f.dst_port, f.proto) for f in flows}
-        for c in ready:
-            if c.events >= c.next_look:
-                c.next_look = 2 * c.events
-                alerts.append(self._look(c, now))
+        for group, line in ((ready, False), (ready_lines, True)):
+            for c in group:
+                if c.events >= c.next_look:
+                    c.next_look = 2 * c.events
+                    alerts.append(self._look(c, now, line))
         self._deliver([a for a in alerts if a], now)
         if self.on_window:
             self.on_window(flows, now)
 
-    def _look(self, c: _Channel, now: float) -> Optional[Alert]:
+    def _look(self, c: _Channel, now: float, line: bool = False) -> Optional[Alert]:
         f = c.flow
-        return self.pipe.beacon_alert(f.src_ip, f.dst_ip, [f], f.arrival_ts, f.payload_sizes, now)
+        if line and f.last_ts - f.start_ts < OPEN_LINE_S:
+            return None
+        return self.pipe.beacon_alert(f.src_ip, f.dst_ip, [f], f.arrival_ts, f.payload_sizes, now, line)
 
     def _wanted(self, a: Alert) -> bool:
         """Say each thing once, unless it got worse or enough time has passed."""
