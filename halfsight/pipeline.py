@@ -31,6 +31,8 @@ BENIGN_PERIODIC_PORTS = frozenset((53, 123, 323))
 
 # Mail, chat, remote desktop, push and MQTT: holding a line open is what these are for.
 KEEP_A_LINE = frozenset((22, 143, 993, 1863, 1883, 3389, 5050, 5190, 5222, 5223, 5228, 5269, 5938, 8883, 12350))
+FLOOD_NAMES = {"syn_flood": "SYN flood", "udp_flood": "UDP flood", "icmp_flood": "Ping flood",
+               "reflection_amplification": "Reflected flood", "slowloris": "Slowloris"}
 WEB_PORTS = frozenset((80, 443, 8080, 8443))
 POPULAR = 3                 # this many of our machines on a clock with one server: it is a service
 MAX_CLOCKS = 4              # periodic servers per machine before we stop listing them singly
@@ -273,7 +275,7 @@ class Pipeline:
                     continue
             fl = victim_flows[0] if victim_flows else flows[0]
             a = Alert(now, "floods", r.threat, severity_for(r.confidence), r.confidence,
-                      f"*->{r.dst_ip}", f"{r.threat.replace('_',' ').title()} against {r.dst_ip}",
+                      f"*->{r.dst_ip}", f"{FLOOD_NAMES[r.threat]} against {r.dst_ip}",
                       evidence=r.evidence)
             alerts.append(self._emit(a, fl, r.evidence, now, victim_flows or None))
 
