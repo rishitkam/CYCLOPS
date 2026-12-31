@@ -74,6 +74,7 @@ class UniFlow:
     last_ts: float = 0.0
     packets: int = 0
     data_packets: int = 0       # packets that carried payload
+    keep_alives: int = 0        # of those, repeats of the last byte to ask "still there?"
     bytes: int = 0
 
     # flag counters (observed direction only)
@@ -97,6 +98,7 @@ class UniFlow:
     # one direction only (the unseen SYN-ACK must have arrived in between).
     handshake_rtt: Optional[float] = None
     _syn_ts: Optional[float] = field(default=None, repr=False)
+    _seq_next: Optional[int] = field(default=None, repr=False)  # the byte this side sends next
     _seq_seen: dict = field(default_factory=dict, repr=False)   # seq -> first-sent ts
 
     from_record: bool = False       # built from a NetFlow/IPFIX summary, not from packets
@@ -149,7 +151,9 @@ class UniFlow:
         self.bytes += p.length * k
         self.data_packets += k * (p.length > 0)
         self.arrival_ts.append(p.ts)
-        self.payload_sizes.append(p.length)
+        probe = self._is_keep_alive(p)
+        self.keep_alives += k * probe
+        self.payload_sizes.append(0 if probe else p.length)
 
         if p.proto == "TCP":
             f = p.tcp_flags
@@ -181,6 +185,19 @@ class UniFlow:
             self.sni_names.append(p.sni)
         if p.hello is not None and self.hello is None:
             self.hello = p.hello
+
+    def _is_keep_alive(self, p: Packet) -> bool:
+        """An idle Windows connection repeats its last byte every 45 s or so. It says
+        nothing new, so it is neither a slow request nor a tap on the line."""
+        if p.proto != "TCP" or not p.tcp_seq:
+            return False
+        end = p.tcp_seq + p.length + bool(p.tcp_flags & (FLAG_SYN | FLAG_FIN)) & 0xFFFFFFFF
+        if p.length == 1 and end == self._seq_next:
+            return True
+        ahead = 0 if self._seq_next is None else (end - self._seq_next) & 0xFFFFFFFF
+        if self._seq_next is None or p.tcp_flags & FLAG_SYN or ahead < 0x80000000:
+            self._seq_next = end
+        return False
 
     def _track_acks(self, p: Packet) -> None:
         if p.tcp_flags & FLAG_SYN:

@@ -82,7 +82,7 @@ class FlowTable:
             self.flows[k] = f
             return
         old.start_ts, old.last_ts = min(old.start_ts, f.start_ts), max(old.last_ts, f.last_ts)
-        for name in ("packets", "bytes", "data_packets", "syn", "synack", "fin", "rst", "ack", "psh"):
+        for name in ("packets", "bytes", "data_packets", "keep_alives", "syn", "synack", "fin", "rst", "ack", "psh"):
             setattr(old, name, getattr(old, name) + getattr(f, name))
         old.arrival_ts += f.arrival_ts
         old.payload_sizes += f.payload_sizes

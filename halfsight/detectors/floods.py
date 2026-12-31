@@ -113,6 +113,14 @@ class FloodSlowlorisDetector:
         self.icmp_pps_thr = icmp_pps_thr
         self.hf = HalfFlowReconstructor()
 
+    @staticmethod
+    def _dribbles(f: UniFlow) -> bool:
+        """At least three small helpings of something new."""
+        helpings, said = f.data_packets - f.keep_alives, f.bytes - f.keep_alives
+        if f.from_record and said < 2 * helpings:       # a record cannot show repeats, but one byte at a time is one
+            return False
+        return helpings >= 3 and said / helpings < 100
+
     def analyze_window(self, flows: List[UniFlow]) -> List[FloodResult]:
         by_dst: Dict[str, List[UniFlow]] = {}
         for f in flows:
@@ -266,11 +274,9 @@ class FloodSlowlorisDetector:
         # ---- Slowloris -----------------------------------------------------
         web = [f for f in flows if f.dst_port in (80, 443, 8080, 8443) and f.proto == "TCP"]
         # Slowloris feeds each connection a few header bytes at a time. An idle keep-alive
-        # connection is just as slow but sent whole requests; a client retrying a dead
-        # server never carries a byte.
-        slow = [f for f in web
-                if f.duration > 8.0 and 0 < f.byte_rate < 40.0 and
-                f.data_packets >= 3 and f.bytes / f.data_packets < 100]
+        # connection is just as slow but sent whole requests, or only repeats its last byte;
+        # a client retrying a dead server never carries a byte.
+        slow = [f for f in web if f.duration > 8.0 and 0 < f.byte_rate < 40.0 and self._dribbles(f)]
         if _peak_overlap(slow) >= self.slowloris_min_conns:
             mean_dur = sum(f.duration for f in slow) / len(slow)
             drive = min(1.0, len(slow) / (self.slowloris_min_conns * 2)) * 0.6 + min(1.0, mean_dur / 60) * 0.4
