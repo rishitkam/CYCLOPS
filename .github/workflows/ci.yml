@@ -38,3 +38,15 @@ jobs:
           python -m eval.make_pcaps > /dev/null
           python -m halfsight.ingest pcaps/mixed.pcap | grep -q "syn_flood"
           python -m halfsight.ingest pcaps/mixed.pcap --stream | grep -q "WIRESEAL"
+
+      - name: Package (install it somewhere else and open the console)
+        run: |
+          pip install --quiet build
+          python -m build --wheel -o /tmp/dist .
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install --quiet "$(ls /tmp/dist/*.whl)[console]"
+          cd /tmp
+          /tmp/clean/bin/cyclops serve --port 8044 &
+          curl -sf --retry 30 --retry-connrefused --retry-delay 1 localhost:8044/ | grep -q CYCLOPS
+          curl -sf localhost:8044/api/results | grep -q campus
+          curl -sf localhost:8044/api/samples | grep -q campus-one-infected
