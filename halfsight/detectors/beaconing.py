@@ -21,6 +21,10 @@ Three orthogonal signals, fused:
 
   3. Payload-size regularity — beacons tend to send near-constant-size check-ins.
 
+And one that needs no clock at all, for beacons with so much random delay that the
+period is gone: it never rests. "Every 5 minutes, plus or minus 70%" still never
+leaves a gap of 9 minutes, day or night. People and page loads always do.
+
 Everything is passive and one-directional: we only need the timestamps and
 sizes of the direction we can see.
 """
@@ -51,7 +55,8 @@ class SpectralBeaconDetector:
     def __init__(self, min_events: int = 8, pmin: float = 0.5, pmax: float = 3600.0,
                  n_periods: int = 4000, score_threshold: float = 0.62,
                  max_fap: float = 1e-2, min_cycles: float = 4.0,
-                 min_kept: float = 0.6, max_cv: float = 0.6):
+                 min_kept: float = 0.6, max_cv: float = 0.6,
+                 min_restless: int = 30, max_restless_chance: float = 1e-6):
         self.min_events = min_events
         self.pmin = pmin
         self.pmax = pmax
@@ -62,7 +67,25 @@ class SpectralBeaconDetector:
         self.min_kept = min_kept        # share of expected check-ins that really came
         self.max_cv = max_cv            # spread of the gaps relative to the median gap
 
+        self.min_restless = min_restless        # calls needed before "never rests" means anything
+        self.max_restless_chance = max_restless_chance
+
     # ---- component signals -------------------------------------------------
+    @staticmethod
+    def _never_rests(gaps: np.ndarray) -> float:
+        """Chance that calls made at random would never once leave a longer gap than this.
+
+        A random wait exceeds r medians with probability 2^-r, so all m of them stay under
+        with probability (1 - 2^-r)^m. Real visitors take longer breaks than random ones,
+        which makes the true chance smaller still. Waits are counted from the shortest gap:
+        random waiting has no memory, so that changes nothing for it, and it undoes the
+        floor that merging near-simultaneous calls puts under every gap."""
+        wait = gaps - gaps.min()
+        middle = float(np.median(wait))
+        if middle <= 0:
+            return 1.0
+        return float((1.0 - 2.0 ** -(float(wait.max()) / middle)) ** len(wait))
+
     @staticmethod
     def _robust_cv(intervals: np.ndarray) -> float:
         med = np.median(intervals)
@@ -219,6 +242,12 @@ class SpectralBeaconDetector:
                      and kept >= self.min_kept and cv <= self.max_cv and cycles >= self.min_cycles and score >= self.score_threshold)
         conf = score * min(1.0, cycles / 8.0) if is_beacon else score * 0.4
 
+        restless = self._never_rests(intervals) if len(intervals) >= self.min_restless else 1.0
+        by_rest = not is_beacon and restless <= self.max_restless_chance
+        if by_rest:
+            is_beacon, period, conf = True, float(intervals.mean()), max(conf, 0.6)
+            jitter = round(100.0 * float(intervals.max() - intervals.min()) / 2.0 / period, 1)
+
         return BeaconResult(
             is_beacon=is_beacon,
             period_s=round(period, 3) if period else None,
@@ -234,6 +263,9 @@ class SpectralBeaconDetector:
                 "cycles_observed": round(cycles, 1),
                 "checkins_kept": round(kept, 3),
                 "calls": n, "connections": flows,
+                "found_by": "never rests" if by_rest else "clock",
+                "longest_gap_s": round(float(intervals.max()), 1) if len(intervals) else None,
+                "chance_of_no_longer_gap": f"{restless:.0e}",
                 "median_interval_s": round(float(np.median(intervals)), 3) if len(intervals) else None,
             },
         )

@@ -210,3 +210,30 @@ def test_one_browser_opening_a_page_is_not_a_syn_flood():
     for p in _calls([i * 0.015 for i in range(60)]):
         ft.ingest(p)
     assert Pipeline().run_window(ft.snapshot(), 2.0, urgent=True) == []
+
+
+def test_a_beacon_with_huge_jitter_still_never_rests():
+    import random
+    from halfsight.detectors.beaconing import SpectralBeaconDetector
+    d = SpectralBeaconDetector()
+    for jitter in (0.5, 0.7, 0.9):
+        rng, t, ts = random.Random(3), 0.0, []
+        for _ in range(100):
+            ts.append(t)
+            t += 300 * (1 + rng.uniform(-jitter, jitter))
+        r = d.analyze(ts)
+        assert r.is_beacon and r.evidence["found_by"] == "never rests", jitter
+        assert abs(r.period_s - 300) < 60
+
+
+def test_random_and_human_timing_does_rest():
+    import random
+    from halfsight.detectors.beaconing import SpectralBeaconDetector
+    d, wrong = SpectralBeaconDetector(), 0
+    for seed in range(200):
+        rng, t, ts = random.Random(seed), 0.0, []
+        for _ in range(100):
+            ts.append(t)
+            t += rng.expovariate(1 / 300) if seed % 2 else rng.lognormvariate(4, 1.5)
+        wrong += d.analyze(ts).evidence.get("found_by") == "never rests"
+    assert wrong == 0
